@@ -41,8 +41,16 @@ function mark(c: CanvasRenderingContext2D, scene: LumenfoldScene, m: VectorMark,
   c.lineWidth = m.width * r;
   c.lineCap = "round";
   c.lineJoin = "round";
-  const lines = foldPoints(m.points, m.segments);
-  if (m.points.length === 1)
+  const primitives =
+    m.topology === "dots"
+      ? m.points.map((p) => [p])
+      : m.topology === "segments"
+        ? Array.from({ length: Math.floor(m.points.length / 2) }, (_, i) =>
+            m.points.slice(i * 2, i * 2 + 2),
+          )
+        : [m.points];
+  const lines = primitives.flatMap((points) => foldPoints(points, m.segments));
+  if (m.topology === "dots" || m.points.length === 1)
     for (const line of lines) {
       c.beginPath();
       c.arc(line[0].x * r, line[0].y * r, c.lineWidth / 2, 0, Math.PI * 2);
@@ -154,6 +162,7 @@ export function createEngine(
     if (destroyed || token !== generation) return;
     cache = next;
     paint();
+    canvas.dataset.renderState = "ready";
     const upgraded = document.createElement("canvas");
     upgraded.width = next.width;
     upgraded.height = next.height;
@@ -257,6 +266,15 @@ export function createEngine(
         c.fillText(s.title, 100, 1880, 1848);
         c.font = "28px sans-serif";
         c.fillText(s.line, 100, 1940, 1848);
+        if (s.source) {
+          c.font = "22px sans-serif";
+          c.fillText(
+            `${s.source.kind} · ${s.source.provider} ${s.source.model} · ${s.source.inputDigest} · ${s.source.method} v${s.source.version}`,
+            100,
+            1990,
+            1848,
+          );
+        }
       }
       return new Promise<Blob>((resolve, reject) =>
         output.toBlob(

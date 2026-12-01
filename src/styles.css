@@ -361,3 +361,108 @@
     animation: none;
   }
 }
+
+/* BioGenesis shares the instrument sheet, typography and controls. */
+.biogenesis-panel {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.biogenesis-panel label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  color: #d7d1c5;
+  min-width: 0;
+}
+.biogenesis-panel textarea,
+.biogenesis-panel select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #5b554c;
+  border-radius: 8px;
+  background: #171611;
+  color: #f4ede0;
+  padding: 10px;
+  font: inherit;
+}
+.biogenesis-panel textarea {
+  resize: vertical;
+  font-family: monospace;
+}
+.biogenesis-panel button,
+.biogenesis-panel select,
+.biogenesis-panel input {
+  min-height: 44px;
+}
+.biogenesis-panel .bio-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.biogenesis-panel .bio-check input {
+  width: 18px;
+}
+.biogenesis-panel p {
+  margin: 0;
+}
+.bio-settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.bio-generation,
+.bio-provenance {
+  border-top: 1px solid #49433c;
+  padding-top: 12px;
+}
+.biogenesis-panel summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+}
+.bio-generation[open] {
+  display: grid;
+  gap: 12px;
+}
+.bio-results {
+  display: grid;
+  gap: 10px;
+}
+.bio-smiles,
+.bio-provenance dd {
+  overflow-wrap: anywhere;
+}
+.bio-provenance dl {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.bio-provenance dt {
+  color: #b7ad9e;
+  margin-top: 8px;
+}
+.bio-provenance dd {
+  margin: 0;
+}
+.bio-status {
+  font-size: 12px;
+  color: #e6d6ad;
+  line-height: 1.5;
+}
+.bio-status:empty {
+  display: none;
+}
+.biogenesis-panel :focus-visible {
+  outline: 2px solid #e6d6ad;
+  outline-offset: 3px;
+}
+
+.instrument-sheet:has(.biogenesis-panel) .sheet-heading {
+  position: sticky;
+  top: -18px;
+  z-index: 1;
+  background: #151215;
+  padding: 8px 0;
+}

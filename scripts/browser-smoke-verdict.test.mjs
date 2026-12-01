@@ -377,10 +377,18 @@ test("browser-smoke wires the guard and verdict helpers", () => {
   assert.match(src, /from "\.\/browser-smoke-verdict\.mjs"/);
   assert.match(src, /const args = parseSmokeArgs\(process\.argv\.slice\(2\), process\.env\)/);
   assert.match(src, /const url = checkedUrl\(args\.url\)/);
-  assert.match(src, /const outPng = checkedOutputPath\(args\.outPng, \["\/workspace"\]\)/);
-  assert.match(src, /const mobilePng = checkedOutputPath\(derived\.mobilePng, \["\/workspace"\]\)/);
-  assert.match(src, /const outJson = checkedOutputPath\(derived\.verdictJson, \["\/workspace"\]/);
-  assert.match(src, /checkedOutputPath\(realpathSync\(args\.baseline\), \["\/workspace"\]/);
+  assert.match(
+    src,
+    /const workspaceRoot = resolve\(dirname\(fileURLToPath\(import.meta.url\)\), ".."\)/,
+  );
+  assert.match(
+    src,
+    /const screenshotRoots = \[\s*"\/workspace",\s*resolve\(dirname\(fileURLToPath\(import.meta.url\)\), "..", "screenshots"\)/,
+  );
+  assert.match(src, /const outPng = checkedOutputPath\(args\.outPng, screenshotRoots\)/);
+  assert.match(src, /const mobilePng = checkedOutputPath\(derived\.mobilePng, screenshotRoots\)/);
+  assert.match(src, /const outJson = checkedOutputPath\(derived\.verdictJson, screenshotRoots/);
+  assert.match(src, /checkedOutputPath\(realpathSync\(args\.baseline\), screenshotRoots/);
   assert.match(src, /baselinePath === outJson/);
   assert.match(src, /normalizedBodyTextHash\(/);
   assert.match(src, /bodyTextPrefix\(/);

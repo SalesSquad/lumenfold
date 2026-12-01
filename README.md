@@ -66,3 +66,12 @@ Vite and Playwright Chromium to exercise actual browser WASM initialization and
 SSR fallback; install Chromium with `npx playwright install chromium` if absent.
 The platform-template suite in `npm test` remains separate from core qualification;
 its failures must not be hidden or weakened to qualify this foundation.
+
+## BioGenesis
+
+Open **More → BioGenesis** to compile local SMILES molecules or PDB CA backbones
+into the existing canvas. Caffeine, aspirin and a small synthetic PDB example are
+included. Optional NVIDIA GenMol accepts SAFE input and offers result selection;
+server configuration does not establish live readiness. See
+[BioGenesis contracts, limits and checks](docs/architecture/lumenfold-biogenesis.md) and the
+[optional nvMolKit worker](services/biogenesis-worker/README.md).
