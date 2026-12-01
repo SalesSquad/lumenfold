@@ -124,6 +124,7 @@ export function sanitizeScene(raw: unknown): LumenfoldScene | null {
       ...(m.topology === "dots" || m.topology === "segments" ? { topology: m.topology } : {}),
     });
   }
+  const source = sanitizeSourceMetadata(body.source);
   return {
     schema: SCENE_SCHEMA,
     title: text(body.title, 80) || "Untitled fold",
@@ -140,9 +141,7 @@ export function sanitizeScene(raw: unknown): LumenfoldScene | null {
     },
     layers,
     marks,
-    ...(sanitizeSourceMetadata(body.source)
-      ? { source: sanitizeSourceMetadata(body.source)! }
-      : {}),
+    ...(source ? { source } : {}),
   };
 }
 export function migrateFoldScore(raw: unknown): LumenfoldScene | null {

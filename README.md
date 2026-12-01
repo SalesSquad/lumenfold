@@ -73,5 +73,5 @@ Open **More → BioGenesis** to compile local SMILES molecules or PDB CA backbon
 into the existing canvas. Caffeine, aspirin and a small synthetic PDB example are
 included. Optional NVIDIA GenMol accepts SAFE input and offers result selection;
 server configuration does not establish live readiness. See
-[BioGenesis contracts, limits and checks](docs/BIOGENESIS.md) and the
+[BioGenesis contracts, limits and checks](docs/architecture/lumenfold-biogenesis.md) and the
 [optional nvMolKit worker](services/biogenesis-worker/README.md).

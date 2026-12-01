@@ -63,8 +63,10 @@ Hosted POST: `https://health.api.nvidia.com/v1/biology/nvidia/genmol/generate`.
 Server handlers read `NGC_API_KEY`, with `NVIDIA_API_KEY` as fallback. Credentials
 and optional `NVIDIA_GENMOL_BASE_URL` override never enter browser responses.
 Loopback local NIM uses `http://localhost:8000/generate` with no inference auth
-after the operator has established readiness. Remote overrides require HTTPS;
-embedded credentials, query strings and fragments are rejected.
+after the operator has established readiness. Endpoint overrides are accepted only
+for loopback hosts; non-loopback inference is pinned to NVIDIA's exact documented
+hosted endpoint so a credential cannot be forwarded to an arbitrary HTTPS service.
+Embedded credentials, query strings and fragments are rejected.
 
 ```json
 {
@@ -79,8 +81,8 @@ embedded credentials, query strings and fragments are rejected.
 ```
 
 Despite its name, **request `smiles` contains SAFE notation**. No arbitrary
-SMILES→SAFE conversion is supplied; safe-mol is not installed. Counts are 1..1000,
-temperature is a STRING representing 0.01..10, noise is a STRING representing
+SMILES→SAFE conversion is supplied; safe-mol is not installed. The adapter accepts counts 1..1000 while the product UI caps a manual request at 32.
+Temperature is a STRING representing 0.01..10, noise is a STRING representing
 0..2, step size is an integer 1..10, scoring is `QED|LogP`, unique is boolean.
 
 Success: `{status:"success", molecules:[{smiles:string, score:number}]}`.
@@ -94,7 +96,7 @@ returns safe generic errors without upstream details. Tests use mocked fetch onl
 
 ## Optional nvMolKit boundary
 
-See [worker README](../services/biogenesis-worker/README.md). `--check` and
+See [worker README](../../services/biogenesis-worker/README.md). `--check` and
 `--dry-run` use only Python's standard library. `--runtime` alone imports optional
 RDKit, PyTorch and nvMolKit; no CPU fallback or synthetic fingerprint output.
 Runtime tests inject mock modules; they do not prove GPU execution.

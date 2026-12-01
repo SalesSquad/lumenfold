@@ -160,9 +160,12 @@ export function BioGenesisPanel({ scene, onCompile }: Props) {
             <input
               type="number"
               min={1}
-              max={1000}
+              max={32}
               value={request.num_molecules}
-              onChange={(e) => setRequest({ ...request, num_molecules: e.target.valueAsNumber })}
+              onChange={(e) => {
+                const value = Number.isFinite(e.target.valueAsNumber) ? e.target.valueAsNumber : 1;
+                setRequest({ ...request, num_molecules: Math.max(1, Math.min(32, value)) });
+              }}
             />
           </label>
           <label>

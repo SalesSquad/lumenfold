@@ -109,15 +109,15 @@ function endpointFor(runtime: GenMolRuntime): { endpoint: URL; local: boolean } 
   try {
     const endpoint = new URL(runtime.baseUrl || DEFAULT_GENMOL_BASE_URL);
     const local = ["localhost", "127.0.0.1", "[::1]"].includes(endpoint.hostname);
-    if (
-      endpoint.username ||
-      endpoint.password ||
-      endpoint.hash ||
-      endpoint.search ||
-      !(endpoint.protocol === "https:" || (endpoint.protocol === "http:" && local))
-    )
-      return null;
-    return { endpoint, local };
+    if (endpoint.username || endpoint.password || endpoint.hash || endpoint.search) return null;
+    if (local) {
+      if (endpoint.protocol !== "http:" && endpoint.protocol !== "https:") return null;
+      return { endpoint, local: true };
+    }
+    // Never forward an NVIDIA credential to an arbitrary HTTPS override. Hosted
+    // generation is pinned to NVIDIA's documented endpoint; overrides are loopback-only.
+    if (endpoint.href !== DEFAULT_GENMOL_BASE_URL) return null;
+    return { endpoint, local: false };
   } catch {
     return null;
   }
