@@ -15,8 +15,9 @@ The Fold button calls the xAI API from the server. Set `XAI_API_KEY` in the envi
 
 ## Source-owned core contract
 
-The foundation is independent of the renderer, React stage and routes. The existing
-UI is unchanged; these modules are ready for a separate integration change.
+The source-owned core is independent of the renderer, React stage and routes. The
+Genesis instrument consumes it through a scene-driven Canvas renderer with an immediate
+deterministic JS path and a lazy Rust/WASM upgrade.
 
 - `crates/lumenfold-core` owns bounded Rust geometry for all six curve families,
   dihedral folding, arc-length resampling, quantization and UTF-8 FNV-1a hashing.
@@ -59,7 +60,8 @@ can run the app and Node core tests without Rust. Do not edit generated glue.
 `Cargo.lock` pins the Rust dependency graph.
 
 Individual checks: `cargo fmt --check`, `cargo test --locked`, `npm run wasm:build`,
-`npm run test:core`, and `npm run typecheck`. `test:core:loader` additionally uses
+`npm run test:core`, and `npm run typecheck`. Product tests cover folded rendering and
+vector-mark persistence alongside the scene and core suites. `test:core:loader` additionally uses
 Vite and Playwright Chromium to exercise actual browser WASM initialization and
 SSR fallback; install Chromium with `npx playwright install chromium` if absent.
 The platform-template suite in `npm test` remains separate from core qualification;

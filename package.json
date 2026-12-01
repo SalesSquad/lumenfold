@@ -21,7 +21,7 @@
     "format": "prettier --write .",
     "wasm:build": "node scripts/build-wasm.mjs",
     "rust:test": "cargo test --locked",
-    "test:core": "node --experimental-strip-types --test src/lib/scene.test.ts src/lib/core/geometry.test.ts",
+    "test:core": "node --experimental-strip-types --test src/lib/scene.test.ts src/lib/core/geometry.test.ts src/components/kaleidoscope-engine.test.ts",
     "core:check": "cargo fmt --all -- --check && npm run rust:test && npm run wasm:build && npm run test:core && npm run typecheck",
     "test:core:loader": "node scripts/test-core-loader.mjs"
   },

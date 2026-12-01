@@ -16,6 +16,18 @@ export const Route = createRootRoute({
         content: "Fold a feeling into a kaleidoscope, then keep it, rest with it, or send it on.",
       },
       { name: "theme-color", content: "#09080c" },
+      {
+        property: "og:description",
+        content:
+          "A quiet generative instrument for folded light, mathematical patterns, and exact shareable scenes.",
+      },
+      { property: "og:image", content: "/og.jpg" },
+      { name: "twitter:title", content: APP_NAME },
+      {
+        name: "twitter:description",
+        content: "Draw, fold, keep, and share deterministic generative scenes.",
+      },
+      { name: "twitter:image", content: "/og.jpg" },
     ],
     links: [
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },

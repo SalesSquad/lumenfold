@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { finishMark, renderScene } from "./kaleidoscope-engine.ts";
+import { artMetrics, finishMark, renderScene } from "./kaleidoscope-engine.ts";
 import {
   SCENE_SCHEMA,
   encodeScene,
@@ -92,4 +92,18 @@ test("each family repaints folded geometry through fallback without browser glob
     if (family.id === "lace" || family.id === "seed") assert.ok(dots > 14);
     else assert.ok(lines >= 14);
   }
+});
+
+test("art field stays between title and dock in landscape and portrait", () => {
+  const desktop = artMetrics(1280, 800);
+  assert.deepEqual(desktop, { cx: 640, cy: 416, radius: 272 });
+  assert.ok(desktop.cy - desktop.radius >= 140);
+  assert.ok(desktop.cy + desktop.radius <= 700);
+
+  const mobile = artMetrics(390, 844);
+  assert.equal(mobile.cx, 195);
+  assert.equal(mobile.cy, 405.12);
+  assert.equal(mobile.radius, 171.6);
+  assert.ok(mobile.cy - mobile.radius >= 220);
+  assert.ok(mobile.cy + mobile.radius <= 590);
 });

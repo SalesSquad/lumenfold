@@ -9,6 +9,18 @@ import { hsl, strokeColor, type Pt } from "../lib/kaleid.ts";
 import type { LumenfoldScene, VectorMark } from "../lib/scene";
 
 const ctx = (c: HTMLCanvasElement) => c.getContext("2d")!;
+
+export type ArtMetrics = { cx: number; cy: number; radius: number };
+
+/** Keep generated art inside the calm field between the title and instrument dock. */
+export function artMetrics(width: number, height: number): ArtMetrics {
+  const portrait = height > width * 1.15;
+  const radius = Math.max(
+    1,
+    Math.min(width * (portrait ? 0.44 : 0.42), height * (portrait ? 0.31 : 0.34)),
+  );
+  return { cx: width / 2, cy: height * (portrait ? 0.48 : 0.52), radius };
+}
 function ink(scene: LumenfoldScene, hue: number, travel = 0) {
   const c = strokeColor(scene.presentation.mode, hue, travel, 0.5, 0);
   return hsl(c.h, c.s, c.l);
@@ -48,7 +60,7 @@ export async function renderScene(
   const c = ctx(canvas),
     w = canvas.width,
     h = canvas.height,
-    r = Math.min(w, h) * 0.43;
+    { cx, cy, radius: r } = artMetrics(w, h);
   const geometry = await Promise.all(
     scene.layers.map((l) =>
       immediate
@@ -59,7 +71,7 @@ export async function renderScene(
   c.fillStyle = scene.presentation.background;
   c.fillRect(0, 0, w, h);
   c.save();
-  c.translate(w / 2, h / 2);
+  c.translate(cx, cy);
   c.globalCompositeOperation = "screen";
   scene.layers.forEach((layer, i) => {
     if (!layer.visible) return;
@@ -125,8 +137,9 @@ export function createEngine(
     c.drawImage(cache, 0, 0);
     if (active && scene) {
       c.save();
-      c.translate(canvas.width / 2, canvas.height / 2);
-      mark(c, scene, active, Math.min(canvas.width, canvas.height) * 0.43);
+      const { cx, cy, radius } = artMetrics(canvas.width, canvas.height);
+      c.translate(cx, cy);
+      mark(c, scene, active, radius);
       c.restore();
     }
   };
@@ -162,11 +175,11 @@ export function createEngine(
   const sample = (e: PointerEvent) => {
     if (!active) return;
     const b = canvas.getBoundingClientRect(),
-      r = Math.min(b.width, b.height) * 0.43;
+      { cx, cy, radius: r } = artMetrics(b.width, b.height);
     if (active.points.length < 4096)
       active.points.push({
-        x: Math.max(-2, Math.min(2, (e.clientX - b.left - b.width / 2) / r)),
-        y: Math.max(-2, Math.min(2, (e.clientY - b.top - b.height / 2) / r)),
+        x: Math.max(-2, Math.min(2, (e.clientX - b.left - cx) / r)),
+        y: Math.max(-2, Math.min(2, (e.clientY - b.top - cy) / r)),
       });
     if (pressures.length < 4096) pressures.push(e.pressure || 0.5);
     active.width = 0.003 + (0.012 * pressures.reduce((a, b) => a + b, 0)) / pressures.length;
@@ -174,7 +187,11 @@ export function createEngine(
   const down = (e: PointerEvent) => {
     if (pointer !== null || !scene || e.button !== 0) return;
     pointer = e.pointerId;
-    canvas.setPointerCapture(pointer);
+    try {
+      canvas.setPointerCapture(pointer);
+    } catch {
+      /* The pointer may already have ended; the sampled mark remains valid. */
+    }
     pressures = [];
     active = {
       id: `mark-${crypto.randomUUID()}`,
