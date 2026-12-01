@@ -24,7 +24,7 @@
     "test:core": "node --experimental-strip-types --test src/lib/scene.test.ts src/lib/core/geometry.test.ts src/components/kaleidoscope-engine.test.ts && npm run test:biogenesis",
     "core:check": "cargo fmt --all -- --check && npm run rust:test && npm run wasm:build && npm run test:core && npm run typecheck",
     "test:core:loader": "node scripts/test-core-loader.mjs",
-    "test:biogenesis": "node --experimental-strip-types --test src/lib/source.test.ts src/lib/genmol.test.ts",
+    "test:biogenesis": "node --experimental-strip-types --test src/lib/source.test.ts src/lib/genmol.test.ts src/lib/openusd.test.ts",
     "test:biogenesis:worker": "python3 -m unittest discover -s services/biogenesis-worker -v"
   },
   "dependencies": {

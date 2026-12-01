@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { EXAMPLES, compileSource, parsePdb, parseSmiles } from "../lib/biogenesis";
 import { getGenMolAvailability, generateWithGenMol } from "../lib/biogenesis.functions";
 import type { GenMolAvailability, GenMolMolecule, GenMolRequest } from "../lib/genmol";
+import { exportOpenUsd } from "../lib/openusd";
 import type { LumenfoldScene } from "../lib/scene";
+import type { LumenfoldSource } from "../lib/source";
 
 type Props = { scene: LumenfoldScene; onCompile: (scene: LumenfoldScene) => void };
 export function BioGenesisPanel({ scene, onCompile }: Props) {
@@ -15,6 +17,7 @@ export function BioGenesisPanel({ scene, onCompile }: Props) {
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<GenMolMolecule[]>([]);
   const [selected, setSelected] = useState(0);
+  const [compiledSource, setCompiledSource] = useState<LumenfoldSource | null>(null);
   const [request, setRequest] = useState<GenMolRequest>({
     smiles: "[*{20-30}]",
     num_molecules: 8,
@@ -50,17 +53,42 @@ export function BioGenesisPanel({ scene, onCompile }: Props) {
         : format === "smiles"
           ? parseSmiles(input, options)
           : parsePdb(input, { ...options, includeLigands: ligands });
+      setCompiledSource(source);
       onCompile(compileSource(source));
       setMessage(
         `Compiled ${source.nodes.length} nodes and ${source.edges.length} connections. Raw input stays out of the scene.`,
       );
     } catch (error) {
+      setCompiledSource(null);
       setMessage(error instanceof Error ? error.message : "Could not compile this structure.");
     }
+  };
+  const exportUsd = () => {
+    if (!compiledSource) return;
+    try {
+      const artifact = exportOpenUsd(compiledSource),
+        blob = new Blob([artifact.text], { type: "model/vnd.usda" }),
+        url = URL.createObjectURL(blob),
+        link = document.createElement("a");
+      link.href = url;
+      link.download = artifact.filename;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setMessage(
+        `Exported ${artifact.filename} · ${artifact.bytes.toLocaleString()} bytes · source graph stayed in this panel.`,
+      );
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "OpenUSD export could not be created.");
+    }
+  };
+  const updateRequest = (patch: Partial<GenMolRequest>) => {
+    setRequest((current) => ({ ...current, ...patch }));
+    setCompiledSource(null);
   };
   const generate = async () => {
     if (busy) return;
     setBusy(true);
+    setCompiledSource(null);
     setResults([]);
     setMessage("Generating molecules…");
     try {
@@ -91,6 +119,7 @@ export function BioGenesisPanel({ scene, onCompile }: Props) {
               setInput(example.input);
               setLabel(example.label);
               setFormat(key === "backbone" ? "pdb" : "smiles");
+              setCompiledSource(null);
               setMessage("");
             }}
           >
@@ -100,14 +129,27 @@ export function BioGenesisPanel({ scene, onCompile }: Props) {
       </div>
       <label>
         Structure format
-        <select value={format} onChange={(e) => setFormat(e.target.value as "smiles" | "pdb")}>
+        <select
+          value={format}
+          onChange={(e) => {
+            setFormat(e.target.value as "smiles" | "pdb");
+            setCompiledSource(null);
+          }}
+        >
           <option value="smiles">SMILES molecule</option>
           <option value="pdb">PDB backbone</option>
         </select>
       </label>
       <label>
         Source label
-        <input value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} />
+        <input
+          value={label}
+          maxLength={80}
+          onChange={(e) => {
+            setLabel(e.target.value);
+            setCompiledSource(null);
+          }}
+        />
       </label>
       <label>
         {format === "smiles" ? "Molecule SMILES" : "PDB records"}
@@ -115,22 +157,37 @@ export function BioGenesisPanel({ scene, onCompile }: Props) {
           rows={3}
           value={input}
           maxLength={format === "smiles" ? 32768 : 1000000}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={(e) => {
+            setInput(e.target.value);
+            setCompiledSource(null);
+          }}
           spellCheck={false}
         />
       </label>
       {format === "pdb" && (
         <label className="bio-check">
-          <input type="checkbox" checked={ligands} onChange={(e) => setLigands(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={ligands}
+            onChange={(e) => {
+              setLigands(e.target.checked);
+              setCompiledSource(null);
+            }}
+          />
           Include HETATM ligands and explicit CONECT bonds
         </label>
       )}
-      <button className="bio-primary" onClick={() => compile()}>
-        Compile local structure
-      </button>
+      <div className="action-row bio-compile-actions">
+        <button className="bio-primary" onClick={() => compile()}>
+          Compile local structure
+        </button>
+        {compiledSource && <button onClick={exportUsd}>Export OpenUSD (.usda)</button>}
+      </div>
       <small>
         Bounded syntax parser. Stereo, atom maps and SAFE templates are unsupported locally. PDB
-        uses first-model CA atoms; ligands are optional.
+        uses first-model CA atoms; ligands are optional. OpenUSD uses instanced atom prototypes and
+        linear bond curves. The source graph stays only in this open panel; recompile after
+        reopening to export it again.
       </small>
       <details className="bio-generation">
         <summary>
@@ -150,7 +207,7 @@ export function BioGenesisPanel({ scene, onCompile }: Props) {
           <input
             value={request.smiles}
             maxLength={32768}
-            onChange={(e) => setRequest({ ...request, smiles: e.target.value })}
+            onChange={(e) => updateRequest({ smiles: e.target.value })}
             spellCheck={false}
           />
         </label>
@@ -164,7 +221,7 @@ export function BioGenesisPanel({ scene, onCompile }: Props) {
               value={request.num_molecules}
               onChange={(e) => {
                 const value = Number.isFinite(e.target.valueAsNumber) ? e.target.valueAsNumber : 1;
-                setRequest({ ...request, num_molecules: Math.max(1, Math.min(32, value)) });
+                updateRequest({ num_molecules: Math.max(1, Math.min(32, value)) });
               }}
             />
           </label>
@@ -176,7 +233,7 @@ export function BioGenesisPanel({ scene, onCompile }: Props) {
               max={10}
               step="0.01"
               value={request.temperature}
-              onChange={(e) => setRequest({ ...request, temperature: e.target.value })}
+              onChange={(e) => updateRequest({ temperature: e.target.value })}
             />
           </label>
           <label>
@@ -187,7 +244,7 @@ export function BioGenesisPanel({ scene, onCompile }: Props) {
               max={2}
               step="0.01"
               value={request.noise}
-              onChange={(e) => setRequest({ ...request, noise: e.target.value })}
+              onChange={(e) => updateRequest({ noise: e.target.value })}
             />
           </label>
           <label>
@@ -197,16 +254,14 @@ export function BioGenesisPanel({ scene, onCompile }: Props) {
               min={1}
               max={10}
               value={request.step_size}
-              onChange={(e) => setRequest({ ...request, step_size: e.target.valueAsNumber })}
+              onChange={(e) => updateRequest({ step_size: e.target.valueAsNumber })}
             />
           </label>
           <label>
             Scoring
             <select
               value={request.scoring}
-              onChange={(e) =>
-                setRequest({ ...request, scoring: e.target.value as "QED" | "LogP" })
-              }
+              onChange={(e) => updateRequest({ scoring: e.target.value as "QED" | "LogP" })}
             >
               <option>QED</option>
               <option>LogP</option>
@@ -216,7 +271,7 @@ export function BioGenesisPanel({ scene, onCompile }: Props) {
             <input
               type="checkbox"
               checked={request.unique}
-              onChange={(e) => setRequest({ ...request, unique: e.target.checked })}
+              onChange={(e) => updateRequest({ unique: e.target.checked })}
             />
             Unique only
           </label>
@@ -228,7 +283,13 @@ export function BioGenesisPanel({ scene, onCompile }: Props) {
           <div className="bio-results">
             <label>
               Generated molecule
-              <select value={selected} onChange={(e) => setSelected(Number(e.target.value))}>
+              <select
+                value={selected}
+                onChange={(e) => {
+                  setSelected(Number(e.target.value));
+                  setCompiledSource(null);
+                }}
+              >
                 {results.map((m, i) => (
                   <option key={i} value={i}>
                     {i + 1} · score {m.score.toFixed(3)} · {m.smiles.slice(0, 40)}

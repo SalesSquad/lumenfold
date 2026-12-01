@@ -71,7 +71,10 @@ its failures must not be hidden or weakened to qualify this foundation.
 
 Open **More → BioGenesis** to compile local SMILES molecules or PDB CA backbones
 into the existing canvas. Caffeine, aspirin and a small synthetic PDB example are
-included. Optional NVIDIA GenMol accepts SAFE input and offers result selection;
-server configuration does not establish live readiness. See
-[BioGenesis contracts, limits and checks](docs/architecture/lumenfold-biogenesis.md) and the
-[optional nvMolKit worker](services/biogenesis-worker/README.md).
+included. A successful compile can also produce a source-bound OpenUSD (`.usda`)
+stage with instanced atom prototypes and bond curves for Omniverse, ClayKit and
+WorldKit handoffs; the source graph remains panel-local and is not persisted in the
+scene. Optional NVIDIA GenMol accepts SAFE input and offers result selection; server
+configuration does not establish live readiness. See [BioGenesis contracts, limits
+and checks](docs/architecture/lumenfold-biogenesis.md) and the [optional nvMolKit
+worker](services/biogenesis-worker/README.md).

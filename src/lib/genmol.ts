@@ -111,7 +111,11 @@ function endpointFor(runtime: GenMolRuntime): { endpoint: URL; local: boolean } 
     const local = ["localhost", "127.0.0.1", "[::1]"].includes(endpoint.hostname);
     if (endpoint.username || endpoint.password || endpoint.hash || endpoint.search) return null;
     if (local) {
-      if (endpoint.protocol !== "http:" && endpoint.protocol !== "https:") return null;
+      if (
+        (endpoint.protocol !== "http:" && endpoint.protocol !== "https:") ||
+        endpoint.pathname !== "/generate"
+      )
+        return null;
       return { endpoint, local: true };
     }
     // Never forward an NVIDIA credential to an arbitrary HTTPS override. Hosted

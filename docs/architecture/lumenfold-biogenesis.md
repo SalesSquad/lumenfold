@@ -54,6 +54,31 @@ axis signs/tie rules. Both center and normalize radius to 0.78. Bond/dot primiti
 topology prevents fictitious lines between unrelated atoms. Compilation checks the
 scene vector budget and emits finite normalized marks.
 
+## OpenUSD handoff
+
+After a successful compile, the panel can export a deterministic ASCII OpenUSD
+artifact (`.usda`). The sanitized source graph is retained only in that mounted
+panel; it is still not written into the Lumenfold scene, shelf or share link. A
+reopened scene therefore preserves bounded provenance but must be recompiled before
+OpenUSD export.
+
+The stage uses one component Xform, element-specific Sphere prototypes reused by
+PointInstancer prims, and one linear BasisCurves prim with a two-point curve per
+source edge. Uniform widths and an explicit bond-order primvar preserve edge order
+without duplicating full atom geometry. Element groups, nodes and undirected edges
+use canonical order. Every boundable prim includes a computed extent.
+
+Complete source 3D coordinates are centered and authored in angstrom stage units
+(`metersPerUnit = 1e-10`, Y-up). Sources without complete 3D coordinates use the
+existing deterministic graph layout in a declared zero-Z plane. The stage contains
+only bounded provenance and structural digests, counts, provider/model, compiler
+method/version and position method; it never includes raw SMILES/PDB, credentials
+or scene links. Output is capped at 4 MiB.
+
+This is implemented static OpenUSD authoring for downstream Omniverse, ClayKit and
+WorldKit workflows. It does not establish that Omniverse, RTX rendering, a GPU or a
+scientific simulation executed, and it is not an NVIDIA endorsement.
+
 ## NVIDIA GenMol (optional, server-only)
 
 Contract source: [NVIDIA GenMol skill](https://github.com/NVIDIA/skills/blob/main/skills/bionemo-genmol-nim/SKILL.md)
@@ -64,9 +89,10 @@ Server handlers read `NGC_API_KEY`, with `NVIDIA_API_KEY` as fallback. Credentia
 and optional `NVIDIA_GENMOL_BASE_URL` override never enter browser responses.
 Loopback local NIM uses `http://localhost:8000/generate` with no inference auth
 after the operator has established readiness. Endpoint overrides are accepted only
-for loopback hosts; non-loopback inference is pinned to NVIDIA's exact documented
-hosted endpoint so a credential cannot be forwarded to an arbitrary HTTPS service.
-Embedded credentials, query strings and fragments are rejected.
+for loopback hosts with the exact `/generate` path; non-loopback inference is pinned
+to NVIDIA's exact documented hosted endpoint so a credential cannot be forwarded
+to an arbitrary HTTPS service. Embedded credentials, query strings and fragments
+are rejected.
 
 ```json
 {
@@ -117,11 +143,21 @@ on native hosts (or `/workspace/screenshots/` in the sandbox). Built-output smok
 is compared against development output. Build runs the existing migration helper
 with auth/DB disabled; this feature adds neither routes nor migrations for them.
 
-Validation on the native checkout (2026-12-01): Rust formatting/tests, WASM
-rebuild, core/BioGenesis tests, typecheck, production build and standard-library
-Python tests pass. Browser interaction QA covers all three examples, malformed
-input recovery, mobile layout/provenance, and generated-result selection/failure
-through a loopback mock. No hosted NVIDIA request or GPU computation was run.
+Validation on the native checkout (2026-12-01): 5 Rust tests, 17 scene/renderer
+core tests, 18 BioGenesis/OpenUSD tests and 6 standard-library worker tests pass.
+Rust formatting, the 40,834-byte WASM rebuild, typecheck, browser WASM/SSR loader
+and the Vercel/Nitro development build also pass. Browser interaction QA at
+1280×800 and 390×844 covers caffeine, aspirin and backbone compilation, bounded
+scene provenance, OpenUSD download, stale-export clearing, zero horizontal overflow
+and no console/page errors. Separate browser checks prove both unconfigured and
+loopback-configured GenMol presentation without issuing an inference request.
+
+The final caffeine, aspirin and backbone USDA artifacts pass
+`/usr/bin/usdchecker`; caffeine also round-trips through `usdcat`. Blender 5.2 LTS
+imports caffeine (12 objects, 4 meshes) and backbone (8 objects, 2 meshes)
+successfully from clean factory-startup sessions. These checks establish static USD
+compatibility only. No hosted NVIDIA request, Omniverse runtime, RTX render or GPU
+computation was run.
 The broader template script suite retains 12 failures: four require absent
 ignored `.grok/skills/og` documentation, and eight assume template branding instead
 of this app's existing Lumenfold metadata. An untouched HEAD archive reproduces

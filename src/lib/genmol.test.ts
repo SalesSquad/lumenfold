@@ -127,6 +127,10 @@ test("invalid input, missing key and invalid endpoint never fetch", async () => 
     "invalid",
     "https://example.com/?secret=1",
     "https://example.com/generate",
+    "http://localhost/",
+    "http://localhost/health",
+    "http://127.0.0.1/generate/",
+    "http://[::1]/v1/generate",
   ])
     assert.equal((await generateGenMol(valid, { apiKey: "key", baseUrl, fetchImpl })).ok, false);
 });
