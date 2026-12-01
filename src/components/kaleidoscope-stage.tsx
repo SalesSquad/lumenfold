@@ -1,599 +1,442 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Eraser, Gift, Moon, Shuffle, Snowflake, Undo2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { createEngine, type Engine } from "./kaleidoscope-engine";
+import { MODES, WEAVES, mulberry32, type Weave } from "../lib/kaleid";
+import { sproutScore, type FoldScore } from "../lib/fold-score";
 import {
-  MODES,
-  SEGMENT_MAX,
-  SEGMENT_MIN,
-  WEAVES,
-  clampSegments,
-  isColorMode,
-  mulberry32,
-  type ColorMode,
-  type Weave,
-} from "@/lib/kaleid";
-import { createEngine, type Engine, type EngineParams } from "@/components/kaleidoscope-engine";
-import { foldWithGrok } from "@/lib/fold.functions";
-import {
-  encodeScore,
-  foldHref,
-  readFoldHash,
-  readStoredFold,
-  sproutScore,
-  writeFoldHash,
-  writeStoredFold,
-  type FoldScore,
-} from "@/lib/fold-score";
-
-const STORAGE_KEY = "lumenfold.v1";
-
-function loadSettings(): Pick<EngineParams, "segments" | "mode"> {
-  const fallback = { segments: 6, mode: "spectrum" as ColorMode };
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw) as { segments?: unknown; mode?: unknown };
-    return {
-      segments:
-        typeof parsed.segments === "number" ? clampSegments(parsed.segments) : fallback.segments,
-      mode: isColorMode(parsed.mode) ? parsed.mode : fallback.mode,
-    };
-  } catch {
-    return fallback;
-  }
-}
-
-function download(file: File) {
-  const url = URL.createObjectURL(file);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = file.name;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
+  cloneScene,
+  sceneFromScore,
+  readCurrentScene,
+  writeCurrentScene,
+  encodeScene,
+  decodeScene,
+  readShelf,
+  saveToShelf,
+  openSharedScene,
+  type LumenfoldScene,
+} from "../lib/scene";
+import { foldWithGrok } from "../lib/fold.functions";
+const initial = () => sceneFromScore(sproutScore("ribbon", 6, "jewel", mulberry32(42)));
+type Panel = "pattern" | "palette" | "symmetry" | "ask" | "shelf" | "gift" | "more" | null;
 export function KaleidoscopeStage() {
-  const viewRef = useRef<HTMLCanvasElement>(null);
-  const engineRef = useRef<Engine | null>(null);
-  const scoreRef = useRef<FoldScore | null>(null);
-  const paramsRef = useRef<EngineParams>({ segments: 6, mode: "spectrum", frozen: false });
-  const [segments, setSegments] = useState(6);
-  const [mode, setMode] = useState<ColorMode>("spectrum");
-  const [weave, setWeave] = useState<Weave>("ribbon");
-  const [frozen, setFrozen] = useState(false);
-  const [hint, setHint] = useState(true);
-  const [ready, setReady] = useState(false);
-  const [wish, setWish] = useState("");
-  const [folding, setFolding] = useState(false);
-  const [foldKind, setFoldKind] = useState<"new" | "revise">("new");
-  const [foldError, setFoldError] = useState("");
-  const [score, setScore] = useState<FoldScore | null>(null);
-  const [saved, setSaved] = useState<FoldScore | null>(null);
-  const [undos, setUndos] = useState(0);
-  const [resting, setResting] = useState(false);
-  const [giftOpen, setGiftOpen] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [giftNote, setGiftNote] = useState("");
-
-  paramsRef.current = { segments, mode, frozen };
-
-  function rememberScore(next: FoldScore | null) {
-    scoreRef.current = next;
-    setScore(next);
-  }
-
-  function adopt(next: FoldScore) {
-    rememberScore(next);
-    paramsRef.current = { segments: next.segments, mode: next.mode, frozen: false };
-    setSegments(next.segments);
-    setMode(next.mode);
-    setFrozen(false);
-    setHint(false);
-    setSaved(next);
-    setWeave(next.strokes[0]?.weave ?? "ribbon");
-    setWish("");
-    setGiftOpen(false);
-    setFoldError("");
-    writeFoldHash(next);
-    writeStoredFold(next);
-    engineRef.current?.play(next);
-  }
-
-  useEffect(() => {
-    const canvas = viewRef.current;
-    if (!canvas) return;
-    const loaded = loadSettings();
-    paramsRef.current = { segments: loaded.segments, mode: loaded.mode, frozen: false };
-    setSegments(loaded.segments);
-    setMode(loaded.mode);
-    const engine = createEngine(canvas, () => paramsRef.current, {
-      onDraw: () => setHint(false),
-      onHistory: (count) => setUndos(count),
-      onRestore: (next) => {
-        const prev = scoreRef.current;
-        scoreRef.current = next;
-        setScore(next);
-        setWeave(next?.strokes[0]?.weave ?? "ribbon");
-        const same = Boolean(prev && next && encodeScore(prev) === encodeScore(next));
-        if (next && !same) {
-          paramsRef.current = {
-            segments: next.segments,
-            mode: next.mode,
-            frozen: false,
-          };
-          setSegments(next.segments);
-          setMode(next.mode);
-          setFrozen(false);
-          writeFoldHash(next);
-        } else if (!next) {
-          writeFoldHash(null);
-        }
-      },
-    });
-    engineRef.current = engine;
-    const fromLink = readFoldHash();
-    const stored = readStoredFold();
-    if (fromLink) {
-      scoreRef.current = fromLink;
-      paramsRef.current = { segments: fromLink.segments, mode: fromLink.mode, frozen: false };
-      setSegments(fromLink.segments);
-      setMode(fromLink.mode);
-      setScore(fromLink);
-      setSaved(fromLink);
-      setWeave(fromLink.strokes[0]?.weave ?? "ribbon");
-      setHint(false);
-      writeStoredFold(fromLink);
-      engine.play(fromLink);
-    } else {
-      if (stored) setSaved(stored);
-      engine.intro();
+  const [scene, setScene] = useState(initial),
+    current = useRef(scene),
+    canvas = useRef<HTMLCanvasElement>(null),
+    engine = useRef<Engine | null>(null);
+  const past = useRef<LumenfoldScene[]>([]),
+    future = useRef<LumenfoldScene[]>([]);
+  const [panel, setPanel] = useState<Panel>(null),
+    [collapsed, collapse] = useState(false),
+    [rest, setRest] = useState(false),
+    [backend, setBackend] = useState("Loading geometry"),
+    [notice, setNotice] = useState(""),
+    [shelf, setShelf] = useState<LumenfoldScene[]>([]),
+    [prompt, setPrompt] = useState(""),
+    [busy, setBusy] = useState(false);
+  const aiGeneration = useRef(0);
+  const apply = (s: LumenfoldScene) => {
+    aiGeneration.current++;
+    current.current = cloneScene(s);
+    setScene(current.current);
+    // Keep an opened link in sync so reload never restores an older shared fold.
+    if (/^#(?:scene|fold)=/.test(location.hash)) {
+      try {
+        history.replaceState(null, "", `#scene=${encodeScene(current.current)}`);
+      } catch {
+        setNotice("This fold is too large for a link. Save it to your shelf.");
+      }
     }
-    setReady(true);
+
+    if (!writeCurrentScene(current.current))
+      setNotice("Storage unavailable. Gift a link to keep this fold.");
+  };
+  const commit = (s: LumenfoldScene) => {
+    past.current = [...past.current.slice(-63), cloneScene(current.current)];
+    future.current = [];
+    apply(s);
+  };
+  const undo = (redo = false) => {
+    const from = redo ? future : past,
+      to = redo ? past : future;
+    const s = from.current.pop();
+    if (s) {
+      to.current.push(cloneScene(current.current));
+      apply(s);
+    }
+  };
+  const edit = (fn: (s: LumenfoldScene) => void) => {
+    const s = cloneScene(current.current);
+    fn(s);
+    commit(s);
+  };
+  useEffect(() => {
+    const load = () => {
+      const params = new URLSearchParams(location.hash.slice(1)),
+        token = params.get("scene") || params.get("fold");
+      if (token) {
+        if (decodeScene(token)) {
+          const s = openSharedScene(token);
+          if (s) commit(s);
+        } else setNotice("This fold link could not be opened.");
+      }
+    };
+    const stored = readCurrentScene();
+    if (stored && !/^#(?:scene|fold)=/.test(location.hash)) apply(stored);
+    setShelf(readShelf());
+    load();
+    engine.current = createEngine(
+      canvas.current!,
+      (m) => {
+        edit((s) => {
+          s.marks.push(m);
+          while (
+            s.marks.length > 128 ||
+            s.marks.reduce((n, mark) => n + mark.points.length, 0) > 16384
+          )
+            s.marks.shift();
+        });
+      },
+      setBackend,
+      () => {
+        collapse(true);
+        setPanel(null);
+      },
+    );
+    engine.current.setScene(current.current);
+    const key = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.matches("input,textarea")) return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        undo(e.shiftKey);
+      }
+      if (e.key === "Escape") {
+        setPanel(null);
+        setRest(false);
+        collapse(false);
+      }
+    };
+    window.addEventListener("keydown", key);
+    window.addEventListener("hashchange", load);
     return () => {
-      engine.destroy();
-      engineRef.current = null;
+      aiGeneration.current++;
+      engine.current?.destroy();
+      window.removeEventListener("keydown", key);
+      window.removeEventListener("hashchange", load);
     };
   }, []);
-
   useEffect(() => {
-    if (!ready) return;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ segments, mode }));
-  }, [segments, mode, ready]);
-
+    engine.current?.setScene(scene);
+  }, [scene]);
   useEffect(() => {
-    engineRef.current?.setResting(resting);
-  }, [resting]);
-
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      const target = event.target;
-      const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z" && !typing) {
-        event.preventDefault();
-        engineRef.current?.undo();
-      }
-      if (event.key === "Escape") {
-        setGiftOpen(false);
-        setResting(false);
-        engineRef.current?.setResting(false);
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  useEffect(() => {
-    if (!copied) return;
-    const id = window.setTimeout(() => setCopied(false), 1600);
-    return () => window.clearTimeout(id);
-  }, [copied]);
-
-  function onRandomize() {
-    const nextWeave = WEAVES[Math.floor(Math.random() * WEAVES.length)].id;
-    const nextSegments = clampSegments(
-      SEGMENT_MIN + Math.floor(Math.random() * (SEGMENT_MAX - SEGMENT_MIN + 1)),
+    if (panel) document.querySelector<HTMLElement>(".instrument-sheet button")?.focus();
+  }, [panel]);
+  const pattern = (weave: Weave) => {
+    const s = sceneFromScore(
+      sproutScore(
+        weave,
+        current.current.presentation.segments,
+        current.current.presentation.mode,
+        mulberry32(crypto.getRandomValues(new Uint32Array(1))[0]),
+      ),
     );
-    const nextMode = MODES[Math.floor(Math.random() * MODES.length)].id;
-    const rand = mulberry32((Math.random() * 0xffffffff) >>> 0);
-    setHint(false);
-    adopt(sproutScore(nextWeave, nextSegments, nextMode, rand));
-  }
-
-  function onWeave(next: Weave) {
-    const rand = mulberry32((Math.random() * 0xffffffff) >>> 0);
-    setHint(false);
-    adopt(sproutScore(next, segments, mode, rand));
-  }
-
-  function onClear() {
-    rememberScore(null);
-    writeFoldHash(null);
-    engineRef.current?.clear();
-  }
-
-  async function compose(event: FormEvent | null, revise: boolean) {
-    event?.preventDefault();
-    const prompt = wish.trim();
-    if (!prompt || folding) return;
-    setFolding(true);
-    setFoldKind(revise ? "revise" : "new");
-    setFoldError("");
+    s.marks = cloneScene(current.current).marks;
+    commit(s);
+  };
+  const link = () => `${location.origin}${location.pathname}#scene=${encodeScene(current.current)}`;
+  const copy = async () => {
     try {
-      const result = await foldWithGrok({
-        data: {
-          prompt,
-          current: revise && score ? { ...score, segments, mode } : null,
-        },
-      });
-      if (!result.ok) {
-        setFoldError(result.error);
-        return;
-      }
-      adopt(result.score);
+      await navigator.clipboard.writeText(link());
+      setNotice("Exact scene link copied.");
     } catch {
-      setFoldError("Grok couldn't fold that. Try again.");
-    } finally {
-      setFolding(false);
+      setNotice("Copy unavailable. Select the scene link below.");
     }
-  }
-
-  function enterRest() {
-    setGiftOpen(false);
-    setResting(true);
-  }
-
-  async function onSend() {
-    if (sending) return;
-    setSending(true);
-    setGiftNote("");
+  };
+  const exportImage = async (caption = false) => {
     try {
-      const title = score?.title ?? "Lumenfold";
-      const line = score?.line ?? "A fold from Lumenfold";
-      const file = await engineRef.current?.renderFile(
-        score ? { title: score.title, line: score.line } : null,
-      );
-      const href = score ? foldHref(score) : "";
-      const text = href ? `${line}\n\n${href}` : line;
-      const nav = navigator as Navigator & { canShare?: (data: ShareData) => boolean };
-      const withFile: ShareData = file ? { title, text, files: [file] } : { title, text };
-      try {
-        if (nav.share) {
-          const fileOk = !file || !nav.canShare || nav.canShare({ files: [file] });
-          await nav.share(fileOk ? withFile : { title, text });
-          if (file && !fileOk) download(file);
-          return;
-        }
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") return;
-      }
-      if (href) {
-        try {
-          await navigator.clipboard.writeText(`${title}\n${text}`);
-          setCopied(true);
-        } catch {
-          setGiftNote("Couldn't copy the link.");
-        }
-      }
-      if (file) download(file);
-    } finally {
-      setSending(false);
-    }
-  }
-
-  async function onCopyLink() {
-    if (!score) return;
-    try {
-      await navigator.clipboard.writeText(foldHref(score));
-      setCopied(true);
-      setGiftNote("");
+      const blob = await engine.current!.export(cloneScene(current.current), caption);
+      const url = URL.createObjectURL(blob),
+        a = document.createElement("a");
+      a.href = url;
+      a.download = "lumenfold.png";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
-      setGiftNote("Couldn't copy the link.");
+      setNotice("Image export unavailable. Please try again.");
     }
-  }
-
-  async function onSavePicture() {
-    const file = await engineRef.current?.renderFile(null);
-    if (file) download(file);
-  }
-
-  const busyLabel = foldKind === "revise" ? "Revising" : "Folding";
-  const actionLabel = folding ? busyLabel : score ? "Revise" : "Fold";
-
+  };
+  const ask = async (fresh: boolean) => {
+    if (busy || !prompt.trim()) return;
+    const source = cloneScene(current.current),
+      token = ++aiGeneration.current;
+    setBusy(true);
+    setNotice("");
+    const score: FoldScore = {
+      title: source.title,
+      line: source.line,
+      segments: source.presentation.segments,
+      mode: source.presentation.mode,
+      strokes: source.layers.map((l) => l.spec),
+    };
+    try {
+      const result = await foldWithGrok({ data: { prompt, current: fresh ? null : score } });
+      if (token !== aiGeneration.current) return;
+      if (result.ok) {
+        const next = sceneFromScore(result.score);
+        if (!fresh) next.marks = source.marks;
+        commit(next);
+        setPrompt("");
+        setPanel(null);
+      } else setNotice(result.error);
+    } catch {
+      setNotice("Grok could not connect. Your fold is safe.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const toggle = (p: Panel) => {
+    collapse(false);
+    setPanel(panel === p ? null : p);
+  };
   return (
-    <main className="relative h-dvh w-full select-none overflow-hidden bg-bg text-fg">
+    <main className={`instrument ${rest ? "resting" : ""}`}>
       <canvas
-        ref={viewRef}
-        className="absolute inset-0 h-full w-full touch-none"
-        aria-label="Kaleidoscope canvas. Draw with a pointer or finger."
-        onPointerDown={() => {
-          if (resting) setResting(false);
-        }}
+        ref={canvas}
+        className="fold-canvas"
+        aria-label="Drawing surface. Drag to add a mirrored vector mark."
       />
-
-      <header
-        className={`chrome-fade stage-safe-top pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-3 px-5 ${resting ? "opacity-0" : ""}`}
-      >
-        <div className="min-w-0">
-          <h1 className="font-display text-3xl leading-none tracking-tight text-fg">Lumenfold</h1>
-          {score ? (
-            <p className="mt-2 max-w-sm">
-              <span className="font-display text-xl leading-tight text-gold">{score.title}</span>
-              <span className="mt-0.5 block text-sm text-muted">{score.line}</span>
-            </p>
-          ) : saved ? (
-            <button
-              type="button"
-              onClick={() => adopt(saved)}
-              className="pointer-events-auto mt-3 block max-w-xs text-left"
-            >
-              <span className="text-[0.68rem] font-medium tracking-[0.16em] text-muted uppercase">
-                Still here
-              </span>
-              <span className="mt-1 block font-display text-xl leading-tight text-gold">
-                {saved.title}
-              </span>
-            </button>
-          ) : (
-            <p
-              aria-hidden={!hint}
-              className={`mt-1 max-w-xs text-sm text-muted transition-opacity duration-500 ${hint ? "" : "opacity-0"}`}
-            >
-              Draw anywhere. Motion mirrors around the center.
-            </p>
-          )}
-        </div>
-        <div
-          inert={resting ? true : undefined}
-          className={`flex shrink-0 gap-1.5 ${resting ? "pointer-events-none" : "pointer-events-auto"}`}
-        >
-          <button
-            type="button"
-            onClick={enterRest}
-            className="flex h-10 items-center gap-1.5 rounded-full border border-line bg-ink/60 px-3 text-sm text-fg backdrop-blur-md transition-colors hover:bg-ink"
-          >
-            <Moon className="size-3.5" aria-hidden />
-            Rest
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setGiftNote("");
-              setGiftOpen(true);
-            }}
-            className="flex h-10 items-center gap-1.5 rounded-full border border-line bg-ink/60 px-3 text-sm text-fg backdrop-blur-md transition-colors hover:bg-ink"
-          >
-            <Gift className="size-3.5" aria-hidden />
-            Gift
-          </button>
-        </div>
-      </header>
-
-      {resting ? (
-        <div className="dock-safe pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-3">
-          <button
-            type="button"
-            onClick={() => setResting(false)}
-            className="wake-settle pointer-events-auto h-11 rounded-full border border-line bg-ink/75 px-5 text-sm text-gold backdrop-blur-md"
-          >
-            Wake
-          </button>
-        </div>
-      ) : null}
-
-      <div className="dock-safe pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-3">
-        <section
-          aria-label={giftOpen ? "Gift this fold" : "Kaleidoscope controls"}
-          aria-hidden={resting}
-          inert={resting ? true : undefined}
-          className={`dock-motion w-full max-w-xl rounded-dock border border-line bg-ink/90 p-3 shadow-dock backdrop-blur-xl ${resting ? "pointer-events-none translate-y-3 opacity-0" : "pointer-events-auto"}`}
-        >
-          {giftOpen ? (
-            <div>
-              <div className="flex items-start justify-between gap-3 px-1">
-                <div className="min-w-0">
-                  <p className="font-display text-[1.65rem] leading-none text-gold">
-                    {score?.title ?? "This frame"}
-                  </p>
-                  <p className="mt-2 select-text text-sm leading-snug text-fg">
-                    {score?.line ??
-                      "Fold a sentence with Grok if you want the picture to carry a line."}
-                  </p>
+      {!rest && (
+        <>
+          <header className="instrument-title">
+            <span>LUMENFOLD / GENESIS</span>
+            <h1>{scene.title}</h1>
+            <p>{scene.line || "A little light, folded by you."}</p>
+          </header>
+          <div className="instrument-bottom">
+            {panel && (
+              <section className="instrument-sheet" aria-label={`${panel} panel`}>
+                <div className="sheet-heading">
+                  <h2>
+                    {panel === "more" ? "Your instrument" : panel === "ask" ? "Ask Grok" : panel}
+                  </h2>
+                  <button onClick={() => setPanel(null)} aria-label="Close panel">
+                    ×
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setGiftOpen(false)}
-                  className="h-11 shrink-0 rounded-full px-3 text-sm text-muted transition-colors hover:text-fg"
-                >
-                  Close
-                </button>
-              </div>
-              <p className="mt-3 px-1 text-xs leading-relaxed text-muted">
-                {score
-                  ? "Send the picture and the sentence. The link opens this same fold."
-                  : "Save or send the picture. A folded sentence can travel with it."}
-              </p>
-              <button
-                type="button"
-                onClick={() => void onSend()}
-                disabled={sending}
-                className="mt-3 h-11 w-full rounded-full bg-gold text-sm font-medium text-gold-ink transition-opacity disabled:opacity-50"
-              >
-                {sending ? "Sending" : "Send"}
-              </button>
-              <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => void onCopyLink()}
-                  disabled={!score}
-                  className="h-11 rounded-full bg-fg/5 text-sm text-fg transition-colors hover:bg-fg/10 disabled:opacity-40"
-                >
-                  {copied ? "Copied" : "Copy link"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void onSavePicture()}
-                  className="h-11 rounded-full bg-fg/5 text-sm text-fg transition-colors hover:bg-fg/10"
-                >
-                  Save picture
-                </button>
-              </div>
-              <p aria-live="polite" className="mt-2 min-h-4 px-1 text-xs text-muted">
-                {giftNote}
-              </p>
-            </div>
-          ) : (
-            <>
-              <form onSubmit={(event) => void compose(event, Boolean(score))} className="mb-2 flex gap-1.5 px-1">
-                <input
-                  value={wish}
-                  onChange={(event) => setWish(event.target.value)}
-                  maxLength={160}
-                  placeholder={score ? "Colder, fewer petals, add gold" : "Ask Grok — a cathedral of frost"}
-                  aria-label={score ? "Revise this fold" : "Describe a pattern for Grok"}
-                  className="h-11 min-w-0 flex-1 select-text rounded-full border border-line bg-fg/5 px-4 text-sm text-fg outline-none placeholder:text-muted"
-                />
-                <button
-                  type="submit"
-                  disabled={folding || wish.trim().length === 0}
-                  className="h-11 shrink-0 rounded-full bg-gold px-4 text-sm font-medium text-gold-ink transition-opacity duration-200 disabled:opacity-50"
-                >
-                  {actionLabel}
-                </button>
-              </form>
-              {score && wish.trim() ? (
-                <button
-                  type="button"
-                  onClick={() => void compose(null, false)}
-                  disabled={folding}
-                  className="mb-2 px-2 text-left text-xs text-muted transition-colors hover:text-fg disabled:opacity-50"
-                >
-                  Begin a new fold from this note
-                </button>
-              ) : null}
-              {foldError ? <p className="px-2 pb-2 text-xs text-muted">{foldError}</p> : null}
-              <div className="flex items-center gap-3 px-1">
-                <label htmlFor="segments" className="shrink-0 text-sm text-muted">
-                  Segments
-                </label>
-                <input
-                  id="segments"
-                  className="fold-range"
-                  type="range"
-                  min={SEGMENT_MIN}
-                  max={SEGMENT_MAX}
-                  step={1}
-                  value={segments}
-                  aria-valuemin={SEGMENT_MIN}
-                  aria-valuemax={SEGMENT_MAX}
-                  aria-valuenow={segments}
-                  aria-valuetext={`${segments}-fold mirrored`}
-                  onChange={(event) => setSegments(clampSegments(Number(event.target.value)))}
-                />
-                <span className="w-8 shrink-0 text-right font-display text-2xl leading-none text-gold tabular-nums">
-                  {segments}
-                </span>
-              </div>
-
-              <div
-                role="radiogroup"
-                aria-label="Color mode"
-                className="no-scrollbar mt-1 flex gap-1.5 overflow-x-auto px-1 pb-1"
-              >
-                {MODES.map((item) => {
-                  const selected = mode === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      onClick={() => setMode(item.id)}
-                      className={
-                        "flex h-11 shrink-0 items-center gap-2 rounded-full px-3 text-sm transition-colors duration-200 " +
-                        (selected ? "bg-gold text-gold-ink" : "bg-fg/5 text-fg hover:bg-fg/10")
-                      }
-                    >
-                      <span className={`swatch swatch-${item.id}`} aria-hidden />
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="mt-1 flex items-center gap-2 px-1">
-                <span id="pattern-label" className="shrink-0 text-sm text-muted">
-                  Pattern
-                </span>
-                <div
-                  role="radiogroup"
-                  aria-labelledby="pattern-label"
-                  className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1"
-                >
-                  {WEAVES.map((item) => {
-                    const selected = weave === item.id;
-                    return (
+                {panel === "pattern" && (
+                  <div className="pattern-grid">
+                    {WEAVES.map((w, i) => (
                       <button
-                        key={item.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        onClick={() => onWeave(item.id)}
-                        className={
-                          "h-10 shrink-0 rounded-full px-3 text-sm transition-colors duration-200 " +
-                          (selected ? "bg-gold text-gold-ink" : "bg-fg/5 text-fg hover:bg-fg/10")
+                        key={w.id}
+                        onClick={() => pattern(w.id)}
+                        aria-pressed={scene.layers[0]?.spec.weave === w.id}
+                      >
+                        <span className="pattern-symbol" aria-hidden>
+                          {["〰", "◎", "∿", "❀", "⁙", "⁘"][i]}
+                        </span>
+                        <strong>{w.label}</strong>
+                        <small>{w.line}</small>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {panel === "palette" && (
+                  <div className="palette-list">
+                    {MODES.map((m) => (
+                      <button
+                        key={m.id}
+                        aria-pressed={scene.presentation.mode === m.id}
+                        onClick={() =>
+                          edit((s) => {
+                            s.presentation.mode = m.id;
+                          })
                         }
                       >
-                        {item.label}
+                        <i className={`swatch swatch-${m.id}`} />
+                        {m.label}
                       </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="mt-1 grid grid-cols-4 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => engineRef.current?.undo()}
-                  disabled={undos === 0}
-                  aria-keyshortcuts="Control+Z"
-                  className="flex h-12 flex-col items-center justify-center gap-0.5 rounded-2xl bg-fg/5 text-xs text-fg transition-colors duration-200 hover:bg-fg/10 disabled:opacity-40"
-                >
-                  <Undo2 className="size-4" aria-hidden />
-                  Undo
+                    ))}
+                  </div>
+                )}
+                {panel === "symmetry" && (
+                  <label className="symmetry-label">
+                    {scene.presentation.segments} mirrored folds
+                    <input
+                      aria-label="Symmetry"
+                      type="range"
+                      min="3"
+                      max="12"
+                      value={scene.presentation.segments}
+                      onChange={(e) =>
+                        edit((s) => {
+                          s.presentation.segments = Number(e.target.value);
+                        })
+                      }
+                    />
+                    <small>Three to twelve · marks keep their original fold</small>
+                  </label>
+                )}
+                {panel === "ask" && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void ask(false);
+                    }}
+                  >
+                    <label htmlFor="fold-note">Describe a feeling, or a change</label>
+                    <input
+                      id="fold-note"
+                      maxLength={160}
+                      value={prompt}
+                      onChange={(e) => setPrompt(e.target.value)}
+                      placeholder="A quiet garden after rain"
+                    />
+                    <div className="action-row">
+                      <button disabled={busy || !prompt.trim()} type="submit">
+                        {busy ? "Folding…" : "Revise this fold"}
+                      </button>
+                      <button
+                        disabled={busy || !prompt.trim()}
+                        type="button"
+                        onClick={() => void ask(true)}
+                      >
+                        New fold
+                      </button>
+                    </div>
+                    <small>Revise keeps your marks. New fold starts fresh.</small>
+                  </form>
+                )}
+                {panel === "shelf" && (
+                  <>
+                    <p>Saved on this device · {shelf.length}/12</p>
+                    <button
+                      onClick={() => {
+                        if (saveToShelf(current.current)) {
+                          setShelf(readShelf());
+                          setNotice("Fold saved to shelf.");
+                        } else setNotice("Shelf storage unavailable.");
+                      }}
+                    >
+                      Save current fold
+                    </button>
+                    <div className="shelf-list">
+                      {shelf.map((s, i) => (
+                        <button
+                          key={i}
+                          onClick={() => {
+                            commit(s);
+                            setPanel(null);
+                          }}
+                        >
+                          <strong>{s.title}</strong>
+                          <small>
+                            {s.presentation.segments} folds · {s.layers[0]?.spec.weave || "Drawing"}{" "}
+                            · {s.marks.length} marks
+                          </small>
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      onClick={() =>
+                        edit((s) => {
+                          s.layers = [];
+                          s.marks = [];
+                          s.title = "A clean fold";
+                          s.line = "Draw something only you could make.";
+                        })
+                      }
+                    >
+                      Clear current
+                    </button>
+                  </>
+                )}
+                {panel === "gift" && (
+                  <>
+                    <p>A fold, exactly as you made it.</p>
+                    <div className="action-row">
+                      <button
+                        onClick={async () => {
+                          try {
+                            if (navigator.share)
+                              await navigator.share({ title: current.current.title, url: link() });
+                            else await copy();
+                          } catch {
+                            setNotice("Share cancelled. You can still copy the link.");
+                          }
+                        }}
+                      >
+                        Share scene
+                      </button>
+                      <button onClick={() => void copy()}>Copy link</button>
+                      <button onClick={() => void exportImage()}>Save PNG</button>
+                      <button onClick={() => void exportImage(true)}>Gift PNG · caption</button>
+                    </div>
+                    <input
+                      aria-label="Exact scene link"
+                      readOnly
+                      value={typeof window === "undefined" ? "" : link()}
+                      onFocus={(e) => e.target.select()}
+                    />
+                  </>
+                )}
+                {panel === "more" && (
+                  <>
+                    <div className="action-row">
+                      <button disabled={!past.current.length} onClick={() => undo()}>
+                        Undo
+                      </button>
+                      <button disabled={!future.current.length} onClick={() => undo(true)}>
+                        Redo
+                      </button>
+                      <button onClick={() => pattern(WEAVES[Math.floor(Math.random() * 6)].id)}>
+                        Randomize
+                      </button>
+                      <button onClick={() => setPanel("shelf")}>Shelf</button>
+                      <button onClick={() => setPanel("gift")}>Gift</button>
+                      <button
+                        onClick={() => {
+                          setRest(true);
+                          setPanel(null);
+                        }}
+                      >
+                        Rest
+                      </button>
+                    </div>
+                    <small>Geometry · {backend}</small>
+                  </>
+                )}
+              </section>
+            )}
+            <p className="instrument-notice" role="status">
+              {notice}
+            </p>
+            {collapsed ? (
+              <button
+                className="dock-handle"
+                onClick={() => collapse(false)}
+                aria-label="Open instrument"
+              >
+                —
+              </button>
+            ) : (
+              <nav className="instrument-dock" aria-label="Instrument controls">
+                <button onClick={() => toggle("pattern")}>
+                  {scene.layers[0]?.spec.weave || "Pattern"}
                 </button>
-                <button
-                  type="button"
-                  aria-pressed={frozen}
-                  onClick={() => setFrozen((value) => !value)}
-                  className={
-                    "flex h-12 flex-col items-center justify-center gap-0.5 rounded-2xl text-xs transition-colors duration-200 " +
-                    (frozen ? "bg-gold text-gold-ink" : "bg-fg/5 text-fg hover:bg-fg/10")
-                  }
-                >
-                  <Snowflake className="size-4" aria-hidden />
-                  {frozen ? "Frozen" : "Freeze"}
+                <button onClick={() => toggle("palette")}>Palette</button>
+                <button onClick={() => toggle("symmetry")}>{scene.presentation.segments}×</button>
+                <button onClick={() => toggle("ask")}>Ask</button>
+                <button onClick={() => toggle("more")} aria-label="More and shelf">
+                  •••
                 </button>
-                <button
-                  type="button"
-                  onClick={onRandomize}
-                  className="flex h-12 flex-col items-center justify-center gap-0.5 rounded-2xl bg-fg/5 text-xs text-fg transition-colors duration-200 hover:bg-fg/10"
-                >
-                  <Shuffle className="size-4" aria-hidden />
-                  Random
-                </button>
-                <button
-                  type="button"
-                  onClick={onClear}
-                  className="flex h-12 flex-col items-center justify-center gap-0.5 rounded-2xl bg-fg/5 text-xs text-fg transition-colors duration-200 hover:bg-fg/10"
-                >
-                  <Eraser className="size-4" aria-hidden />
-                  Clear
-                </button>
-              </div>
-            </>
-          )}
-        </section>
-      </div>
+              </nav>
+            )}
+          </div>
+        </>
+      )}
+      {rest && (
+        <button className="wake" onClick={() => setRest(false)} aria-label="Wake instrument">
+          Wake
+        </button>
+      )}
     </main>
   );
 }
