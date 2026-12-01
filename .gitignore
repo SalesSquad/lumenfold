@@ -10,3 +10,6 @@ dist
 .env.*
 
 /target/
+
+# Python validation-worker cache
+__pycache__/

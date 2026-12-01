@@ -1,3 +1,4 @@
+import { BioGenesisPanel } from "./biogenesis-panel";
 import { useEffect, useRef, useState } from "react";
 import { createEngine, type Engine } from "./kaleidoscope-engine";
 import { MODES, WEAVES, mulberry32, type Weave } from "../lib/kaleid";
@@ -16,7 +17,8 @@ import {
 } from "../lib/scene";
 import { foldWithGrok } from "../lib/fold.functions";
 const initial = () => sceneFromScore(sproutScore("ribbon", 6, "jewel", mulberry32(42)));
-type Panel = "pattern" | "palette" | "symmetry" | "ask" | "shelf" | "gift" | "more" | null;
+type Panel =
+  "pattern" | "palette" | "symmetry" | "ask" | "shelf" | "gift" | "more" | "biogenesis" | null;
 export function KaleidoscopeStage() {
   const [scene, setScene] = useState(initial),
     current = useRef(scene),
@@ -201,6 +203,7 @@ export function KaleidoscopeStage() {
       <canvas
         ref={canvas}
         className="fold-canvas"
+        data-render-state="pending"
         aria-label="Drawing surface. Drag to add a mirrored vector mark."
       />
       {!rest && (
@@ -215,12 +218,19 @@ export function KaleidoscopeStage() {
               <section className="instrument-sheet" aria-label={`${panel} panel`}>
                 <div className="sheet-heading">
                   <h2>
-                    {panel === "more" ? "Your instrument" : panel === "ask" ? "Ask Grok" : panel}
+                    {panel === "more"
+                      ? "Your instrument"
+                      : panel === "ask"
+                        ? "Ask Grok"
+                        : panel === "biogenesis"
+                          ? "BioGenesis"
+                          : panel}
                   </h2>
                   <button onClick={() => setPanel(null)} aria-label="Close panel">
                     ×
                   </button>
                 </div>
+
                 {panel === "pattern" && (
                   <div className="pattern-grid">
                     {WEAVES.map((w, i) => (
@@ -339,6 +349,7 @@ export function KaleidoscopeStage() {
                         edit((s) => {
                           s.layers = [];
                           s.marks = [];
+                          delete s.source;
                           s.title = "A clean fold";
                           s.line = "Draw something only you could make.";
                         })
@@ -377,6 +388,7 @@ export function KaleidoscopeStage() {
                     />
                   </>
                 )}
+                {panel === "biogenesis" && <BioGenesisPanel scene={scene} onCompile={commit} />}
                 {panel === "more" && (
                   <>
                     <div className="action-row">
@@ -389,6 +401,7 @@ export function KaleidoscopeStage() {
                       <button onClick={() => pattern(WEAVES[Math.floor(Math.random() * 6)].id)}>
                         Randomize
                       </button>
+                      <button onClick={() => setPanel("biogenesis")}>BioGenesis</button>
                       <button onClick={() => setPanel("shelf")}>Shelf</button>
                       <button onClick={() => setPanel("gift")}>Gift</button>
                       <button

@@ -107,3 +107,64 @@ test("art field stays between title and dock in landscape and portrait", () => {
   assert.ok(mobile.cy - mobile.radius >= 220);
   assert.ok(mobile.cy + mobile.radius <= 590);
 });
+
+test("molecular dot and bond topology renders only the intended primitives", async () => {
+  const segments = 3;
+  for (const topology of ["dots", "segments"] as const) {
+    let dots = 0,
+      moves = 0,
+      lines = 0;
+    const c = {
+      fillRect() {},
+      save() {},
+      restore() {},
+      translate() {},
+      scale() {},
+      beginPath() {},
+      moveTo() {
+        moves++;
+      },
+      lineTo() {
+        lines++;
+      },
+      stroke() {},
+      arc() {
+        dots++;
+      },
+      fill() {},
+    };
+    const canvas = { width: 800, height: 800, getContext: () => c } as unknown as HTMLCanvasElement;
+    const scene: LumenfoldScene = {
+      schema: SCENE_SCHEMA,
+      title: "Molecule",
+      line: "",
+      presentation: { segments, mode: "prism", frozen: true, glow: 0, background: "#05090d" },
+      layers: [],
+      marks: [
+        {
+          id: "atoms",
+          points: [
+            { x: 0, y: 0 },
+            { x: 0.1, y: 0.2 },
+            { x: 0.3, y: 0.4 },
+            { x: 0.5, y: 0.6 },
+          ],
+          hue: 180,
+          width: 0.02,
+          opacity: 1,
+          segments,
+          topology,
+        },
+      ],
+    };
+    await renderScene(canvas, scene);
+    if (topology === "dots") {
+      assert.equal(dots, 4 * segments * 2);
+      assert.equal(lines, 0);
+    } else {
+      assert.equal(dots, 0);
+      assert.equal(moves, 2 * segments * 2);
+      assert.equal(lines, 2 * segments * 2);
+    }
+  }
+});
