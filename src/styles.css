@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Outfit", system-ui, sans-serif;
+  --color-bg: #09080c;
+  --color-ink: #141218;
+  --color-fg: #f4efe6;
+  --color-muted: #a39aa8;
+  --color-line: #3a3428;
+  --color-gold: #e4b56a;
+  --color-gold-ink: #2a2114;
+  --radius-dock: 1.5rem;
+  --shadow-dock: 0 18px 50px rgb(0 0 0 / 0.45);
+}
+
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+    background: var(--color-bg);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+  }
+
+  ::selection {
+    background: var(--color-gold);
+    color: var(--color-gold-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
+  }
+}
+
+.stage-safe-top {
+  padding-top: calc(1.25rem + env(safe-area-inset-top));
+}
+
+.dock-safe {
+  padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.fold-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 2.75rem;
+  width: 100%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.fold-range::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 999px;
+  background: var(--color-line);
+}
+
+.fold-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  margin-top: -0.65rem;
+  border: none;
+  border-radius: 999px;
+  background: var(--color-gold);
+  box-shadow: 0 0 0 4px rgb(228 181 106 / 0.18);
+}
+
+.fold-range::-moz-range-track {
+  height: 2px;
+  border: none;
+  border-radius: 999px;
+  background: var(--color-line);
+}
+
+.fold-range::-moz-range-thumb {
+  width: 1.375rem;
+  height: 1.375rem;
+  border: none;
+  border-radius: 999px;
+  background: var(--color-gold);
+}
+
+.swatch {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 999px;
+  flex: none;
+}
+
+.swatch-spectrum {
+  background: conic-gradient(#e45d6a, #e4b56a, #5ec8b5, #6aa8e4, #d08be0, #e45d6a);
+}
+
+.swatch-jewel {
+  background: conic-gradient(#c23b56, #e4b56a, #3eae86, #3d7ec4, #c23b56);
+}
+
+.swatch-aurora {
+  background: linear-gradient(90deg, #3ecf9a, #5ec8d4 55%, #7d8ae8);
+}
+
+.swatch-ember {
+  background: linear-gradient(90deg, #e24b3a, #e48a3a 50%, #e4b56a);
+}
+
+.swatch-prism {
+  background: linear-gradient(90deg, #e45d6a, #e4b56a, #5ec8b5, #6aa8e4, #d08be0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-motion {
+    transition: none;
+  }
+}
