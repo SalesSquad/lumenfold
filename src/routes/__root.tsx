@@ -13,7 +13,7 @@ export const Route = createRootRoute({
       { title: APP_NAME },
       {
         name: "description",
-        content: "Draw with your pointer and watch it mirror into a kaleidoscope.",
+        content: "Fold a feeling into a kaleidoscope, then keep it, rest with it, or send it on.",
       },
       { name: "theme-color", content: "#09080c" },
     ],

@@ -125,8 +125,28 @@
   background: linear-gradient(90deg, #e45d6a, #e4b56a, #5ec8b5, #6aa8e4, #d08be0);
 }
 
+.chrome-fade,
+.dock-motion {
+  transition:
+    opacity 700ms ease,
+    transform 700ms ease;
+}
+
+.wake-settle {
+  animation: wake-settle 1.8s ease 0.9s both;
+}
+
+.wake-settle:hover,
+.wake-settle:focus-visible {
+  opacity: 1;
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .dock-motion {
+  .dock-motion,
+  .chrome-fade,
+  .wake-settle {
     transition: none;
+    animation: none;
   }
 }

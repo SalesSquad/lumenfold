@@ -1,6 +1,7 @@
 import {
   hsl,
   makeGesture,
+  makeWeave,
   mulberry32,
   strokeColor,
   symmetricPoints,
@@ -16,7 +17,7 @@ export type EngineParams = {
   frozen: boolean;
 };
 
-type BloomLayer = { pts: Pt[]; hue: number };
+type BloomLayer = { pts: Pt[]; hue: number; dust: boolean; folded: boolean };
 
 type Bloom = {
   layers: BloomLayer[];
@@ -26,6 +27,8 @@ type Bloom = {
 
 type EngineHooks = {
   onDraw: () => void;
+  onHistory: (count: number) => void;
+  onRestore: (score: FoldScore | null) => void;
 };
 
 const BACKDROP_INNER = "#1a1612";
@@ -38,12 +41,72 @@ function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   return ctx;
 }
 
+function fileName(title?: string): string {
+  const slug = (title ?? "fold")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return `lumenfold-${slug || "fold"}.png`;
+}
+
+function paintCaption(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  caption: ExportCaption,
+) {
+  const pad = Math.round(w * 0.07);
+  const band = ctx.createLinearGradient(0, h * 0.62, 0, h);
+  band.addColorStop(0, "rgba(5,4,6,0)");
+  band.addColorStop(0.42, "rgba(5,4,6,0.5)");
+  band.addColorStop(1, "rgba(5,4,6,0.9)");
+  ctx.fillStyle = band;
+  ctx.fillRect(0, h * 0.62, w, h * 0.38);
+
+  const titleSize = Math.round(Math.min(w, h) * 0.052);
+  const lineSize = Math.round(titleSize * 0.42);
+  const markSize = Math.round(titleSize * 0.28);
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#e4b56a";
+  ctx.font = `560 ${titleSize}px Fraunces, Georgia, serif`;
+  const titleY = h * 0.8;
+  ctx.fillText(caption.title, pad, titleY, w - pad * 2);
+
+  if (caption.line) {
+    ctx.fillStyle = "#f4efe6";
+    ctx.font = `400 ${lineSize}px Outfit, sans-serif`;
+    const maxWidth = w - pad * 2;
+    const words = caption.line.split(" ");
+    let line = "";
+    let y = titleY + lineSize * 1.5;
+    for (const word of words) {
+      const test = line ? `${line} ${word}` : word;
+      if (ctx.measureText(test).width > maxWidth && line) {
+        ctx.fillText(line, pad, y);
+        line = word;
+        y += lineSize * 1.35;
+      } else {
+        line = test;
+      }
+    }
+    if (line) ctx.fillText(line, pad, y);
+  }
+
+  ctx.fillStyle = "rgba(228,181,106,0.8)";
+  ctx.font = `500 ${markSize}px Outfit, sans-serif`;
+  ctx.fillText("Lumenfold", pad, h - pad * 0.42);
+}
+
+export type ExportCaption = { title: string; line: string };
+
 export type Engine = {
   intro: () => void;
   clear: () => void;
   randomize: () => void;
   play: (score: FoldScore) => void;
-  exportImage: () => Promise<void>;
+  undo: () => void;
+  setResting: (on: boolean) => void;
+  renderFile: (caption?: ExportCaption | null) => Promise<File | null>;
   destroy: () => void;
 };
 
@@ -82,6 +145,11 @@ export function createEngine(
   let seenSegments = getParams().segments;
   let bloom: Bloom | null = null;
   let dpr = 1;
+  let resting = false;
+  let gaze = 0;
+  let hasInk = false;
+  let currentScore: FoldScore | null = null;
+  const history: { canvas: HTMLCanvasElement; blank: boolean; score: FoldScore | null }[] = [];
 
   function center() {
     return { cx: ink.width / 2, cy: ink.height * 0.46 };
@@ -93,10 +161,25 @@ export function createEngine(
 
   function markDraw() {
     inkDirty = true;
+    hasInk = true;
     if (fromUser && !drew) {
       drew = true;
       hooks.onDraw();
     }
+  }
+
+  function remember() {
+    const last = history[history.length - 1];
+    if (!hasInk && last?.blank) return;
+    const snap = document.createElement("canvas");
+    snap.width = Math.max(1, ink.width);
+    snap.height = Math.max(1, ink.height);
+    const sctx = snap.getContext("2d");
+    if (!sctx) return;
+    if (ink.width > 0) sctx.drawImage(ink, 0, 0);
+    history.push({ canvas: snap, blank: !hasInk, score: currentScore });
+    if (history.length > 8) history.shift();
+    hooks.onHistory(history.length);
   }
 
   function resize() {
@@ -138,7 +221,13 @@ export function createEngine(
     return strokeColor(mode, hueShift, travel, radNorm, time);
   }
 
-  function stampPolyline(points: Pt[], mode: ColorMode, lineWidth: number, radNorm: number) {
+  function stampPolyline(
+    points: Pt[],
+    mode: ColorMode,
+    lineWidth: number,
+    radNorm: number,
+    folded = true,
+  ) {
     if (points.length < 2 || lineWidth <= 0) return;
     const { segments } = getParams();
     const base = colorAt(mode, radNorm);
@@ -147,24 +236,34 @@ export function createEngine(
     ictx.translate(cx, cy);
     ictx.lineCap = "round";
     ictx.lineJoin = "round";
-    const step = (Math.PI * 2) / segments;
 
-    const strokeAll = (alpha: number, lw: number, lighten: number) => {
+    const strokeOnce = (alpha: number, lw: number, lighten: number, hue: number) => {
       ictx.globalAlpha = alpha;
       ictx.lineWidth = lw;
+      ictx.strokeStyle = hsl(hue, base.s, Math.min(84, base.l + lighten));
+      trace(points);
+    };
+
+    if (!folded) {
+      strokeOnce(0.16, lineWidth * 3.6, -8, base.h);
+      strokeOnce(0.78, lineWidth, 6, base.h);
+      ictx.restore();
+      ictx.globalAlpha = 1;
+      markDraw();
+      return;
+    }
+
+    const step = (Math.PI * 2) / segments;
+    const strokeAll = (alpha: number, lw: number, lighten: number) => {
       for (let i = 0; i < segments; i++) {
         const a = step * i;
         ictx.save();
         ictx.rotate(a);
-        const hue =
-          mode === "prism" ? base.h + (i / segments) * 360 : base.h;
-        ictx.strokeStyle = hsl(hue, base.s, Math.min(84, base.l + lighten));
-        trace(points);
+        const hue = mode === "prism" ? base.h + (i / segments) * 360 : base.h;
+        strokeOnce(alpha, lw, lighten, hue);
         ictx.scale(1, -1);
-        const hue2 =
-          mode === "prism" ? base.h + ((i + 0.5) / segments) * 360 : base.h;
-        ictx.strokeStyle = hsl(hue2, base.s, Math.min(84, base.l + lighten));
-        trace(points);
+        const hue2 = mode === "prism" ? base.h + ((i + 0.5) / segments) * 360 : base.h;
+        strokeOnce(alpha, lw, lighten, hue2);
         ictx.restore();
       }
     };
@@ -231,12 +330,17 @@ export function createEngine(
   }
 
   function onDown(e: PointerEvent) {
-    if (getParams().frozen) return;
+    if (getParams().frozen || resting) return;
     if (activeId !== null) return;
     e.preventDefault();
+    remember();
     activeId = e.pointerId;
     fromUser = true;
-    view.setPointerCapture(e.pointerId);
+    try {
+      view.setPointerCapture(e.pointerId);
+    } catch {
+      /* The pointer can already be gone. The stroke still counts. */
+    }
     bloom = null;
     momentum = null;
     const p = pointerFromEvent(e);
@@ -309,14 +413,42 @@ export function createEngine(
     momentum = null;
     lastPt = null;
     travel = 0;
+    hasInk = false;
     inkDirty = true;
   }
 
+  function stampDust(points: Pt[], mode: ColorMode, size: number, folded: boolean) {
+    if (points.length === 0 || size <= 0) return;
+    const { segments } = getParams();
+    const { cx, cy } = center();
+    const limit = Math.max(1, radiusLimit());
+    ictx.save();
+    for (const pt of points) {
+      const radNorm = Math.min(1, Math.hypot(pt.x, pt.y) / limit);
+      const base = colorAt(mode, radNorm);
+      const copies = folded ? symmetricPoints(pt.x, pt.y, segments) : [pt];
+      for (let i = 0; i < copies.length; i++) {
+        const p = copies[i];
+        const hue = mode === "prism" ? base.h + (i / copies.length) * 360 : base.h;
+        ictx.beginPath();
+        ictx.fillStyle = hsl(hue, base.s, Math.min(86, base.l + 6));
+        ictx.globalAlpha = folded ? 0.9 : 0.82;
+        ictx.arc(cx + p.x, cy + p.y, Math.max(dpr * 0.8, size), 0, Math.PI * 2);
+        ictx.fill();
+      }
+      travel += 4;
+    }
+    ictx.restore();
+    ictx.globalAlpha = 1;
+    markDraw();
+  }
+
   function gestureLayer(radius: number, rand: () => number, spec?: GestureSpec): BloomLayer {
-    return {
-      pts: makeGesture(radius, rand, spec),
-      hue: spec?.hue ?? rand() * 360,
-    };
+    if (!spec) {
+      return { pts: makeGesture(radius, rand), hue: rand() * 360, dust: false, folded: true };
+    }
+    const drawn = makeWeave(radius, spec);
+    return { pts: drawn.pts, hue: spec.hue, dust: drawn.dust, folded: drawn.folded };
   }
 
   function startBloom(rate: number, score?: FoldScore) {
@@ -333,7 +465,6 @@ export function createEngine(
       layers = [gestureLayer(R, rand), gestureLayer(R * (0.48 + rand() * 0.28), rand)];
       layers[0].hue = shift;
       layers[1].hue = (shift + 48) % 360;
-      hueShift = shift;
     }
     clearInk();
     hueShift = layers[0]?.hue ?? hueShift;
@@ -347,23 +478,29 @@ export function createEngine(
     bloom.u = to;
     const mode = getParams().mode;
     for (const layer of bloom.layers) {
-      const i0 = Math.floor(from * (layer.pts.length - 1));
-      const i1 = Math.max(i0 + 1, Math.ceil(to * (layer.pts.length - 1)));
+      const last = Math.max(1, layer.pts.length - 1);
+      const i0 = Math.floor(from * last);
+      const i1 = Math.min(last, Math.max(i0 + 1, Math.ceil(to * last)));
       const slice = layer.pts.slice(i0, i1 + 1);
-      if (slice.length < 2) continue;
+      if (slice.length === 0) continue;
       const midU = (from + to) / 2;
       const taper = Math.sin(Math.PI * midU);
-      const lw = (1.1 + taper * 4.4) * dpr;
+      const lw = ((layer.folded ? 1.1 : 1.8) + taper * (layer.folded ? 4.4 : 2.4)) * dpr;
       const mid = slice[Math.floor(slice.length / 2)];
       const radNorm = Math.min(1, Math.hypot(mid.x, mid.y) / Math.max(1, radiusLimit()));
+      hueShift = layer.hue;
+      if (layer.dust) {
+        stampDust(slice, mode, Math.max(dpr, lw * 0.42), layer.folded);
+        continue;
+      }
+      if (slice.length < 2) continue;
       const dist = Math.hypot(
         slice[slice.length - 1].x - slice[0].x,
         slice[slice.length - 1].y - slice[0].y,
       );
       travel += dist;
-      hueShift = layer.hue;
-      stampPolyline(slice, mode, lw, radNorm);
-      if (Math.floor(from * 18) !== Math.floor(to * 18)) {
+      stampPolyline(slice, mode, lw, radNorm, layer.folded);
+      if (layer.folded && Math.floor(from * 18) !== Math.floor(to * 18)) {
         stampDot(mid, mode, lw * 1.15);
       }
     }
@@ -404,11 +541,21 @@ export function createEngine(
     ctx.fillRect(0, 0, w, h);
 
     if (inkDirty) rebuildGlow();
+    const breathe = resting && !reduced;
+    ctx.save();
+    if (breathe) {
+      const pulse = 1 + Math.sin(gaze * 0.42) * 0.028;
+      ctx.translate(cx, cy);
+      ctx.rotate(gaze * 0.05);
+      ctx.scale(pulse, pulse);
+      ctx.translate(-cx, -cy);
+    }
     ctx.save();
     ctx.globalAlpha = 0.72;
     ctx.drawImage(glow, 0, 0, w, h);
     ctx.restore();
     ctx.drawImage(ink, 0, 0);
+    ctx.restore();
 
     const { segments, frozen, mode } = getParams();
     if (!reduced) {
@@ -427,7 +574,7 @@ export function createEngine(
       ctx.restore();
     }
 
-    if (interactive && guide > 0.02) {
+    if (interactive && !resting && guide > 0.02) {
       ctx.save();
       ctx.translate(cx, cy);
       ctx.strokeStyle = `rgba(228, 181, 106, ${0.22 * guide})`;
@@ -443,7 +590,8 @@ export function createEngine(
       ctx.restore();
     }
 
-    const showCursor = interactive && !frozen && (cursorOn && cursor ? cursor : ghost > 0.02 ? ghostPt : null);
+    const showCursor =
+      interactive && !resting && !frozen && (cursorOn && cursor ? cursor : ghost > 0.02 ? ghostPt : null);
     if (showCursor) {
       const alpha = cursorOn && cursor ? 0.95 : ghost;
       const base = colorAt(mode, 0.45);
@@ -487,6 +635,7 @@ export function createEngine(
     lastTs = ts;
     const { frozen, segments } = getParams();
     if (!frozen) time += dt;
+    if (!reduced) gaze += dt;
     if (segments !== seenSegments) {
       guide = 1;
       ghost = 1;
@@ -524,49 +673,71 @@ export function createEngine(
 
   return {
     intro() {
+      remember();
+      currentScore = null;
       startBloom(reduced ? 8 : 2.1);
       if (reduced) advanceBloom(1);
     },
     clear() {
+      if (hasInk) remember();
+      currentScore = null;
       clearInk();
       drew = false;
     },
     randomize() {
+      remember();
+      currentScore = null;
       startBloom(reduced ? 8 : 0.62);
       if (reduced) advanceBloom(1);
     },
     play(score) {
+      remember();
+      currentScore = score;
       startBloom(reduced ? 8 : 0.5, score);
       if (reduced) advanceBloom(1);
     },
-    async exportImage() {
+    undo() {
+      const mem = history.pop();
+      hooks.onHistory(history.length);
+      if (!mem) return;
+      activeId = null;
+      bloom = null;
+      momentum = null;
+      lastPt = null;
+      ictx.setTransform(1, 0, 0, 1, 0, 0);
+      ictx.clearRect(0, 0, ink.width, ink.height);
+      const dx = (ink.width - mem.canvas.width) / 2;
+      const dy = ink.height * 0.46 - mem.canvas.height * 0.46;
+      ictx.drawImage(mem.canvas, dx, dy);
+      hasInk = !mem.blank;
+      inkDirty = true;
+      currentScore = mem.score;
+      hooks.onRestore(mem.score);
+    },
+    setResting(on: boolean) {
+      resting = on;
+      if (on) {
+        cursorOn = false;
+        activeId = null;
+        momentum = null;
+        lastPt = null;
+      }
+    },
+    async renderFile(caption?: ExportCaption | null) {
+      if (document.fonts?.ready) await document.fonts.ready;
       const out = document.createElement("canvas");
       out.width = view.width;
       out.height = view.height;
       const octx = out.getContext("2d");
-      if (!octx) return;
+      if (!octx) return null;
+      const wasResting = resting;
+      resting = false;
       paint(octx, out.width, out.height, false);
+      resting = wasResting;
+      if (caption?.title) paintCaption(octx, out.width, out.height, caption);
       const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, "image/png"));
-      if (!blob) return;
-      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-      const file = new File([blob], `lumenfold-${stamp}.png`, { type: "image/png" });
-      const nav = navigator as Navigator & {
-        canShare?: (data: ShareData) => boolean;
-      };
-      if (nav.canShare?.({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file], title: "Lumenfold" });
-          return;
-        } catch (error) {
-          if (error instanceof DOMException && error.name === "AbortError") return;
-        }
-      }
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = file.name;
-      a.click();
-      URL.revokeObjectURL(url);
+      if (!blob) return null;
+      return new File([blob], fileName(caption?.title), { type: "image/png" });
     },
     destroy() {
       running = false;
