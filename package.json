@@ -16,9 +16,14 @@
     "preview:stop": "node scripts/preview.mjs stop",
     "typecheck": "tsc --noEmit",
     "check:auth": "node scripts/check-auth-invariant.mjs",
-    "test": "node --test 'scripts/**/*.test.mjs' && node --experimental-strip-types --test src/lib/app-data/app-data.test.ts src/lib/app-data/readiness-schedule.test.ts src/lib/auth/gate-identity.test.ts src/lib/auth/sign-in-gate.test.ts src/lib/preview-path-prefix.test.ts",
+    "test": "node --test 'scripts/**/*.test.mjs' && node --experimental-strip-types --test src/lib/app-data/app-data.test.ts src/lib/app-data/readiness-schedule.test.ts src/lib/auth/gate-identity.test.ts src/lib/auth/sign-in-gate.test.ts src/lib/preview-path-prefix.test.ts && npm run test:core",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "wasm:build": "node scripts/build-wasm.mjs",
+    "rust:test": "cargo test --locked",
+    "test:core": "node --experimental-strip-types --test src/lib/scene.test.ts src/lib/core/geometry.test.ts src/components/kaleidoscope-engine.test.ts",
+    "core:check": "cargo fmt --all -- --check && npm run rust:test && npm run wasm:build && npm run test:core && npm run typecheck",
+    "test:core:loader": "node scripts/test-core-loader.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.4",

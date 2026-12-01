@@ -150,3 +150,214 @@
     animation: none;
   }
 }
+
+.instrument {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  background: #050406;
+  isolation: isolate;
+  overflow: hidden;
+}
+.fold-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.instrument-title {
+  position: absolute;
+  top: calc(24px + env(safe-area-inset-top));
+  left: 28px;
+  right: 28px;
+  pointer-events: none;
+  text-align: center;
+}
+.instrument-title span {
+  font-size: 10px;
+  letter-spacing: 0.28em;
+  color: #a89c83;
+}
+.instrument-title h1 {
+  font-family: var(--font-display);
+  font-size: clamp(24px, 4vw, 36px);
+  font-weight: 400;
+  color: #e4b56a;
+  margin: 8px 0;
+}
+.instrument-title p {
+  font-size: 13px;
+  color: #b5aba3;
+  margin: 0;
+}
+.instrument-bottom {
+  position: absolute;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(480px, calc(100% - 24px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.instrument button {
+  min-height: 44px;
+  border: 1px solid #73604255;
+  border-radius: 12px;
+  padding: 10px 14px;
+  background: #1a1718;
+  color: #eee4d2;
+  font-size: 13px;
+}
+.instrument button:hover,
+.instrument button[aria-pressed="true"] {
+  border-color: #e4b56a;
+  background: #34291c;
+}
+.instrument button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.instrument-dock {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px;
+  border: 1px solid #7c674955;
+  border-radius: 22px;
+  background: #151215ed;
+  box-shadow: 0 10px 40px #0008;
+}
+.instrument-dock button {
+  border: 0;
+  background: transparent;
+  text-transform: capitalize;
+  padding: 10px 12px;
+}
+.instrument-sheet {
+  width: 100%;
+  max-height: 63dvh;
+  overflow: auto;
+  background: #151215f5;
+  border: 1px solid #73604266;
+  border-radius: 24px;
+  padding: 18px;
+  box-shadow: 0 15px 70px #000a;
+}
+.sheet-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.sheet-heading h2 {
+  text-transform: capitalize;
+  font-family: var(--font-display);
+  font-size: 24px;
+  color: #e4b56a;
+}
+.sheet-heading button {
+  font-size: 24px;
+  background: transparent;
+}
+.pattern-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.pattern-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 5px;
+}
+.pattern-symbol {
+  font-size: 32px;
+  line-height: 1;
+  color: #e4b56a;
+}
+.instrument small {
+  display: block;
+  font-size: 11px;
+  color: #b5aba3;
+  line-height: 1.5;
+  font-weight: 400;
+}
+.palette-list,
+.shelf-list {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+.palette-list button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.instrument-sheet p {
+  font-size: 13px;
+  color: #b5aba3;
+  margin-bottom: 12px;
+}
+.instrument input {
+  width: 100%;
+  min-height: 44px;
+  accent-color: #e4b56a;
+  margin: 12px 0;
+  background: #252023;
+  border: 1px solid #73604266;
+  border-radius: 10px;
+  padding: 10px;
+  color: #fff;
+}
+.instrument input[type="range"] {
+  padding: 0;
+}
+.symmetry-label {
+  font-family: var(--font-display);
+  font-size: 24px;
+  color: #e4b56a;
+}
+.instrument-notice {
+  font-size: 12px;
+  color: #e4b56a;
+  text-align: center;
+  max-width: 100%;
+}
+.instrument-notice:empty {
+  display: none;
+}
+.dock-handle {
+  width: 72px;
+}
+.wake {
+  position: absolute;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  opacity: 0.35;
+}
+.resting .fold-canvas {
+  pointer-events: none;
+  animation: rest-breathe 40s ease-in-out infinite;
+}
+@keyframes rest-breathe {
+  50% {
+    transform: rotate(12deg) scale(1.05);
+    opacity: 0.8;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .resting .fold-canvas {
+    animation: none;
+  }
+}
