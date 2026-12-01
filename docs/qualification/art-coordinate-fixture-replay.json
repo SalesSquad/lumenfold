@@ -1,0 +1,11 @@
+{
+  "schema": "lumenfold.art-coordinate-replay/v1",
+  "upstream_commit": "8dd057fe3ad49a7b6e505d358bad7177439b020c",
+  "manifest_sha256": "2cc2a25824de5f865736bd07e8d70891c854fd7d6571fc3866640e1348df7136",
+  "case_count": 3,
+  "path_count": 44,
+  "point_count": 206,
+  "exact_replay": true,
+  "mode": "local-synthetic-art",
+  "rounding_bound": "0.5 grid ticks per axis; no empirical measurement"
+}
