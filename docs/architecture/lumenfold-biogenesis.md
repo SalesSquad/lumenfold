@@ -186,3 +186,18 @@ are performed. The receipt is local evidence, not a Nexus artifact-bridge receip
 use the existing [Nexus artifact bridge](https://github.com/SalesSquad/agents/blob/main/skills/nexus-artifact-bridge/SKILL.md)
 for any separately authorized transport. See [OpenUSD toolset](https://openusd.org/release/toolset.html)
 and [NVIDIA asset validation](https://docs.nvidia.com/learn-openusd/latest/data-exchange/asset-validation/what-is-asset-validation.html).
+
+## W04 bounded performance qualification
+
+The existing graph layout retains its arithmetic order and 120 passes, but
+preindexes edge endpoints and reuses binary64 delta buffers rather than allocating
+node objects and resolving IDs every iteration. OpenUSD export reuses the already
+computed structural digest. No source or artifact limits are increased.
+
+Compare with a clean baseline checkout using
+`node --experimental-strip-types scripts/benchmark-openusd.mjs /path/to/baseline`.
+The benchmark uses four synthetic 4096-node graphs including an 8192-edge graph,
+a source-coordinate graph and disconnected nodes. It requires exact USDA parity
+before reporting five alternating timings per fixture and source revisions.
+Measurements are host-specific, not GPU or scientific throughput evidence.
+The separate test runs through `npm run test:biogenesis:scale`.

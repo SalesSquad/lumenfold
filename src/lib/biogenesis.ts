@@ -313,10 +313,15 @@ type XY = { x: number; y: number };
 export function layoutGraph(source: LumenfoldSource): XY[] {
   const n = source.nodes.length,
     lookup = new Map(source.nodes.map((a, i) => [a.id, i])),
-    neighbors: number[][] = Array.from({ length: n }, () => []);
-  for (const e of source.edges) {
-    const a = lookup.get(e.from)!,
+    neighbors: number[][] = Array.from({ length: n }, () => []),
+    from = new Uint32Array(source.edges.length),
+    to = new Uint32Array(source.edges.length);
+  for (let i = 0; i < source.edges.length; i++) {
+    const e = source.edges[i],
+      a = lookup.get(e.from)!,
       b = lookup.get(e.to)!;
+    from[i] = a;
+    to[i] = b;
     neighbors[a].push(b);
     neighbors[b].push(a);
   }
@@ -344,35 +349,40 @@ export function layoutGraph(source: LumenfoldSource): XY[] {
     component++;
   }
   // O(iterations * (nodes + edges)); deterministic local repulsion avoids quadratic work for hostile graphs.
+  // Reuse binary64 accumulators; retain the exact arithmetic and traversal order.
+  const dxs = new Float64Array(n),
+    dys = new Float64Array(n),
+    window = Math.min(16, n - 1);
   for (let pass = 0; pass < 120; pass++) {
-    const delta = points.map(() => ({ x: 0, y: 0 }));
-    for (const e of source.edges) {
-      const a = lookup.get(e.from)!,
-        b = lookup.get(e.to)!,
+    dxs.fill(0);
+    dys.fill(0);
+    for (let i = 0; i < from.length; i++) {
+      const a = from[i],
+        b = to[i],
         dx = points[b].x - points[a].x,
         dy = points[b].y - points[a].y,
         d = Math.hypot(dx, dy) || 1;
       const f = (d - 1) * 0.12;
-      delta[a].x += (dx / d) * f;
-      delta[a].y += (dy / d) * f;
-      delta[b].x -= (dx / d) * f;
-      delta[b].y -= (dy / d) * f;
+      dxs[a] += (dx / d) * f;
+      dys[a] += (dy / d) * f;
+      dxs[b] -= (dx / d) * f;
+      dys[b] -= (dy / d) * f;
     }
     for (let a = 0; a < n; a++)
-      for (let offset = 1; offset <= Math.min(16, n - 1); offset++) {
+      for (let offset = 1; offset <= window; offset++) {
         const b = (a + offset) % n,
           dx = points[a].x - points[b].x,
           dy = points[a].y - points[b].y,
           d = Math.hypot(dx, dy);
         if (d < 0.85) {
           const f = (0.85 - d) * 0.04;
-          delta[a].x += (d ? dx / d : Math.cos(a)) * f;
-          delta[a].y += (d ? dy / d : Math.sin(a)) * f;
+          dxs[a] += (d ? dx / d : Math.cos(a)) * f;
+          dys[a] += (d ? dy / d : Math.sin(a)) * f;
         }
       }
     points.forEach((p, i) => {
-      p.x += delta[i].x;
-      p.y += delta[i].y;
+      p.x += dxs[i];
+      p.y += dys[i];
     });
   }
   return normalize(points);

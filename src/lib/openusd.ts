@@ -1,7 +1,6 @@
 import { layoutGraph } from "./biogenesis.ts";
 import {
   cloneSource,
-  digestSource,
   plainSourceText,
   sourceMetadata,
   type LumenfoldSource,
@@ -171,8 +170,8 @@ export function exportOpenUsd(raw: LumenfoldSource, options: OpenUsdOptions = {}
   if (!Number.isInteger(maxBytes) || maxBytes < 1 || maxBytes > OPENUSD_MAX_BYTES)
     throw new RangeError("Invalid OpenUSD byte budget.");
   const source = canonical(raw),
-    digest = digestSource(source),
     metadata = sourceMetadata(source),
+    digest = metadata.structuralDigest,
     { positions, method } = sourcePositions(source),
     lookup = new Map(source.nodes.map((node, index) => [node.id, index])),
     groups = new Map<string, { nodes: SourceNode[]; positions: Vec3[] }>();
