@@ -207,7 +207,7 @@ test("real loopback redirects never reach an unadmitted endpoint", async () => {
 
 test("non-success body is cancelled and invalid UTF-8 is rejected", async () => {
   let cancelled = false;
-  const bad = new Response(new ReadableStream({ cancel() { cancelled = true; } }), { status: 503 });
+  const bad = new Response(new ReadableStream({ cancel() { cancelled = true; return new Promise<void>(() => {}); } }), { status: 503 });
   assert.equal((await generateGenMol(valid, { apiKey: "fake", fetchImpl: async () => bad })).ok, false);
   assert.equal(cancelled, true);
   // A replacement character could otherwise silently normalize corrupted upstream data.

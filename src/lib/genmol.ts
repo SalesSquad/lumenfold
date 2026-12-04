@@ -165,7 +165,8 @@ export async function generateGenMol(
       signal: controller.signal,
     });
     if (!response.ok || response.redirected) {
-      await response.body?.cancel().catch(() => undefined);
+      controller.abort();
+      void response.body?.cancel().catch(() => undefined);
       return { ok: false, error: "NVIDIA GenMol could not complete that request." };
     }
     // Bound the upstream body before JSON parsing; cancel oversized streams.
