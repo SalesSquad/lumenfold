@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { once } from "node:events";
 import {
   DEFAULT_GENMOL_BASE_URL,
   LOCAL_GENMOL_URL,
@@ -58,6 +60,7 @@ test("hosted exact URL/body and NGC credential precedence/fallback", async () =>
     fetchImpl: async (url, init) => {
       assert.equal(String(url), DEFAULT_GENMOL_BASE_URL);
       assert.equal(init?.method, "POST");
+      assert.equal(init?.redirect, "error");
       assert.equal((init?.headers as Record<string, string>).Authorization, "Bearer test-secret");
       assert.deepEqual(JSON.parse(String(init?.body)), valid);
       return Response.json(success);
@@ -80,6 +83,7 @@ test("local inference sends no auth, configuration does not claim readiness", as
         apiKey: "never-send",
         fetchImpl: async (url, init) => {
           assert.equal(String(url), LOCAL_GENMOL_URL);
+          assert.equal(init?.redirect, "error");
           assert.equal("Authorization" in (init?.headers as object), false);
           return Response.json(success);
         },
@@ -170,4 +174,62 @@ test("abort timeout is distinguished and does not expose upstream details", asyn
   });
   assert.equal(result.ok, false);
   if (!result.ok) assert.match(result.error, /timed out/);
+});
+
+test("real loopback redirects never reach an unadmitted endpoint", async () => {
+  let requests = 0;
+  let escaped = 0;
+  const server = createServer((req, res) => {
+    req.resume();
+    if (req.url === "/generate") {
+      requests++;
+      res.writeHead(307, { Location: "/unadmitted" });
+      res.end();
+    } else {
+      escaped++;
+      res.end(JSON.stringify(success));
+    }
+  });
+  server.listen(0, "127.0.0.1");
+  try {
+    await once(server, "listening");
+    const addr = server.address();
+    assert.ok(addr && typeof addr !== "string");
+    const result = await generateGenMol(valid, { baseUrl: `http://127.0.0.1:${addr.port}/generate`, timeoutMs: 2000 });
+    assert.equal(result.ok, false);
+    assert.equal(requests, 1);
+    assert.equal(escaped, 0);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
+});
+
+test("non-success body is cancelled and invalid UTF-8 is rejected", async () => {
+  let cancelled = false;
+  const bad = new Response(new ReadableStream({ cancel() { cancelled = true; return new Promise<void>(() => {}); } }), { status: 503 });
+  assert.equal((await generateGenMol(valid, { apiKey: "fake", fetchImpl: async () => bad })).ok, false);
+  assert.equal(cancelled, true);
+  // A replacement character could otherwise silently normalize corrupted upstream data.
+  const malformed = new Uint8Array([...new TextEncoder().encode('{"status":"success","molecules":[{"smiles":"CCO","score":0.7,"ignored":"'),255,...new TextEncoder().encode('"}]}')]);
+  assert.equal((await generateGenMol(valid, { apiKey: "fake", fetchImpl: async () => new Response(malformed) })).ok, false);
+});
+
+test("oversized streaming response aborts and cancels without waiting for cancellation", async () => {
+  let signal: AbortSignal | null | undefined;
+  let cancelled = false;
+  const result = await generateGenMol(valid, {
+    apiKey: "fake",
+    fetchImpl: async (_url, init) => {
+      signal = init?.signal;
+      return new Response(new ReadableStream({
+        start(c) { c.enqueue(new Uint8Array(2_000_001)); },
+        cancel() { cancelled = true; return new Promise<void>(() => {}); },
+      }));
+    },
+  });
+  assert.equal(result.ok, false);
+  assert.equal(signal?.aborted, true);
+  assert.equal(cancelled, true);
+  if (!result.ok) assert.match(result.error, /oversized/);
 });

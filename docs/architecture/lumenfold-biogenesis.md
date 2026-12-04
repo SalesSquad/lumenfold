@@ -258,3 +258,16 @@ scientific contract ([contracts/README.md](https://github.com/SalesSquad/computa
 Do not treat display geometry as physical model input or proof. No WorldIR
 adapter, Kit execution, rendered equivalence or cross-host transport is claimed.
 Use the W06 Nexus evidence bridge for separately authorized artifact handoffs.
+
+## Enterprise boundary hardening
+
+GenMol endpoint admission also forbids HTTP redirects (including loopback
+redirects), cancels failed response bodies and aborts oversized streams without
+waiting for upstream cancellation. Malformed UTF-8 is rejected before JSON
+parsing. The real loopback regression verifies that a redirected request never
+reaches the unadmitted path; no external inference is used. See the
+[OWASP SSRF prevention guidance](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html).
+The existing core test command includes the maximum-size export regression.
+The native Rust toolchain and crate minimum follow the portfolio's 1.100.1
+baseline. These are bounded engineering checks, not clinical or enterprise
+deployment authorization. Existing external runtime gates remain separate.
