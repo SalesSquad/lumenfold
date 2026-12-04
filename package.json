@@ -27,6 +27,7 @@
     "test:biogenesis": "node --experimental-strip-types --test src/lib/source.test.ts src/lib/genmol.test.ts src/lib/openusd.test.ts src/lib/core/biogenesis-wasm.test.ts",
     "test:biogenesis:scale": "node --experimental-strip-types --test src/lib/openusd-scale.test.ts",
     "nexus:openusd": "node --experimental-strip-types scripts/nexus-openusd.mjs",
+    "qualify:blender": "node --experimental-strip-types scripts/qualify-blender-openusd.mjs",
     "qualify:openusd": "node --experimental-strip-types scripts/qualify-openusd.mjs",
     "test:biogenesis:worker": "python3 -m unittest discover -s services/biogenesis-worker -v"
   },

@@ -237,3 +237,24 @@ private binary file service and retain the producer digest independently; the
 CLI does not upload, publish, grant authority or attest transport. A same-host
 roundtrip is not cross-host transfer. This is digest-bound evidence, not signed
 SLSA provenance or an in-toto attestation.
+
+## W07 headless OpenUSD consumer qualification
+
+Run `npm run qualify:blender -- /absolute/path/to/Blender` from a clean checkout.
+The existing strict qualification produces four fixed fixtures; a fifth uses
+4096 source-coordinate nodes and 8192 edges. Blender runs headless with automatic
+script execution disabled and a nonzero Python error exit. Its bundled pxr
+runtime opens the exact SHA-256-pinned stage, checks stage units and default prim,
+prototype targets, per-instance transforms and bond topology. The real Blender
+import must preserve local positions, point counts, instancing modifiers, sphere
+meshes and curve-domain bond order. Unit conversion is explicitly disabled for
+local-coordinate comparison, not for physical-scale rendering. No user-supplied
+assets are loaded. The receipt is bound to the exact source and fixture hashes.
+See [OpenUSD PointInstancer](https://openusd.org/release/api/class_usd_geom_point_instancer.html)
+and [NVIDIA instancing](https://docs.omniverse.nvidia.com/usd/latest/learn-openusd/independent/modularity-guide/instancing.html).
+
+World Engine's current numerical request is a separate, profile-specific
+scientific contract ([contracts/README.md](https://github.com/SalesSquad/computational-world-engine/blob/main/contracts/README.md)).
+Do not treat display geometry as physical model input or proof. No WorldIR
+adapter, Kit execution, rendered equivalence or cross-host transport is claimed.
+Use the W06 Nexus evidence bridge for separately authorized artifact handoffs.
