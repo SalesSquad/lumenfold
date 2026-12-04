@@ -214,3 +214,26 @@ malformed or divergent results fall back. Graph layout, raw data handling,
 provenance and USDA format are unchanged. This is a parity-gated migration,
 not a performance claim. Run the WASM parity test with
 `node --experimental-strip-types --test src/lib/core/biogenesis-wasm.test.ts`.
+
+## W06 Nexus evidence handoff
+
+The existing Agents bridge is pinned at commit `ed02120de9d126f124dcc0aec843767a07c7b4f8`,
+Git blob `563ded54cb7d55926aa6c5c47d496295c898f2b9`. Obtain its original
+`skills/nexus-artifact-bridge/scripts/artifact_bridge.py` from that revision;
+no bridge implementation is duplicated. Use a clean Lumenfold checkout:
+
+```sh
+node --experimental-strip-types scripts/nexus-openusd.mjs pack /path/to/artifact_bridge.py /private/evidence.zip
+node --experimental-strip-types scripts/nexus-openusd.mjs receive /path/to/artifact_bridge.py /private/inbox/evidence.zip PRODUCER_SHA256 /private/receiver
+```
+
+Pack strictly validates four built-in fixtures, binds exact source and package-lock
+SHA-256, snapshots the pinned bridge and packages only four USDA files and the
+qualification receipt. Receive uses the original bridge, an independent producer
+archive digest, the same source revision and lock, and regenerates all four exports
+locally for byte parity. Producer validation and receiver replay are distinct;
+no receiver usdchecker run is implied. Move the original ZIP via the approved
+private binary file service and retain the producer digest independently; the
+CLI does not upload, publish, grant authority or attest transport. A same-host
+roundtrip is not cross-host transfer. This is digest-bound evidence, not signed
+SLSA provenance or an in-toto attestation.

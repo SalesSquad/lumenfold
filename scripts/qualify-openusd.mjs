@@ -35,7 +35,7 @@ function sourceIdentity() {
   return revision;
 }
 
-export async function qualify(mode) {
+export async function qualify(mode, stage) {
   if (!["strict", "export-only"].includes(mode)) throw new Error("Invalid qualification mode");
   const sourceRevision = sourceIdentity();
   const { EXAMPLES, parseSmiles, parsePdb } = await import("../src/lib/biogenesis.ts");
@@ -48,7 +48,7 @@ export async function qualify(mode) {
     ["backbone", parsePdb(EXAMPLES.backbone.input)],
     ["identifier-collision", collision],
   ];
-  const dir = mkdtempSync(join(tmpdir(), "lumenfold-usd-"));
+  const dir = stage ?? mkdtempSync(join(tmpdir(), "lumenfold-usd-"));
   const results = [];
   try {
     for (const [id, source] of fixtures) {
@@ -68,7 +68,7 @@ export async function qualify(mode) {
         structuralDigest: artifact.structuralDigest, positionMethod: artifact.positionMethod, validation });
     }
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    if (!stage) rmSync(dir, { recursive: true, force: true });
   }
   if (sourceIdentity() !== sourceRevision) throw new Error("Source revision changed during qualification");
   const version = mode === "strict"
