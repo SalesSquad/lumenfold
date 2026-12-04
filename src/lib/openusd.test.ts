@@ -138,3 +138,22 @@ test("invalid byte budget is rejected before source processing", () => {
   for (const maxBytes of [0, -1, NaN, Infinity, 1.5, OPENUSD_MAX_BYTES + 1])
     assert.throws(() => exportOpenUsd(null as never, { maxBytes }), /Invalid OpenUSD byte budget/);
 });
+
+test("optional coordinate backend is parity-gated and never affects graph layouts", () => {
+  const source = parsePdb(EXAMPLES.backbone.input);
+  const expected = exportOpenUsd(source);
+  let calls = 0;
+  const bad = [
+    () => new Float64Array(0),
+    (v: Float64Array) => new Float64Array(v.length).fill(NaN),
+    (v: Float64Array) => new Float64Array(v.length).fill(42),
+    () => { throw new Error("backend failed"); },
+  ];
+  for (const centerCoordinates of bad) {
+    assert.deepEqual(exportOpenUsd(source, { centerCoordinates }), expected);
+  }
+  const graph = parseSmiles("CC");
+  const actual = exportOpenUsd(graph, { centerCoordinates: () => { calls++; return new Float64Array(); } });
+  assert.equal(calls, 0);
+  assert.deepEqual(actual, exportOpenUsd(graph));
+});

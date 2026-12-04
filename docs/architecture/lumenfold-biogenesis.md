@@ -201,3 +201,16 @@ a source-coordinate graph and disconnected nodes. It requires exact USDA parity
 before reporting five alternating timings per fixture and source revisions.
 Measurements are host-specific, not GPU or scientific throughput evidence.
 The separate test runs through `npm run test:biogenesis:scale`.
+
+## W05 Rust source-coordinate kernel
+
+The existing lumenfold-core crate now includes a bounded binary64 XYZ centering
+kernel exposed through the existing wasm-bindgen module. Its numeric slice ABI
+accepts at most 4096 XYZ triples, rejects nonfinite and out-of-range values and
+retains source/v1 centering semantics. See [wasm-bindgen numeric slices](https://wasm-bindgen.github.io/wasm-bindgen/reference/types/number-slices.html).
+The browser export can use an already initialized module, but never starts a
+new fetch on export. Each result must match the JS reference exactly; missing,
+malformed or divergent results fall back. Graph layout, raw data handling,
+provenance and USDA format are unchanged. This is a parity-gated migration,
+not a performance claim. Run the WASM parity test with
+`node --experimental-strip-types --test src/lib/core/biogenesis-wasm.test.ts`.

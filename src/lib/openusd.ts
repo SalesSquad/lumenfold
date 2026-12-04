@@ -17,7 +17,8 @@ export type OpenUsdArtifact = {
   structuralDigest: string;
   positionMethod: OpenUsdPositionMethod;
 };
-export type OpenUsdOptions = { maxBytes?: number };
+export type CenterCoordinates = (values: Float64Array) => Float64Array;
+export type OpenUsdOptions = { maxBytes?: number; centerCoordinates?: CenterCoordinates };
 
 type Vec3 = { x: number; y: number; z: number };
 type AtomStyle = { radius: number; color: [number, number, number] };
@@ -96,7 +97,7 @@ function canonical(source: LumenfoldSource): LumenfoldSource {
     .sort((a, b) => compare(a.from, b.from) || compare(a.to, b.to) || a.order - b.order);
   return copy;
 }
-function sourcePositions(source: LumenfoldSource): {
+function sourcePositions(source: LumenfoldSource, backend?: CenterCoordinates): {
   positions: Vec3[];
   method: OpenUsdPositionMethod;
 } {
@@ -112,14 +113,27 @@ function sourcePositions(source: LumenfoldSource): {
     center.x /= source.nodes.length;
     center.y /= source.nodes.length;
     center.z /= source.nodes.length;
-    return {
-      method: "source-3d-centered",
-      positions: source.nodes.map((node) => ({
-        x: cleanZero(node.position!.x - center.x),
-        y: cleanZero(node.position!.y - center.y),
-        z: cleanZero(node.position!.z - center.z),
-      })),
-    };
+    const reference = source.nodes.map((node) => ({
+      x: cleanZero(node.position!.x - center.x),
+      y: cleanZero(node.position!.y - center.y),
+      z: cleanZero(node.position!.z - center.z),
+    }));
+    // Until independently qualified for all platforms, require exact reference parity.
+    // The fallback preserves existing USDA bytes even if a cached module is stale.
+    if (backend) {
+      try {
+        const input = Float64Array.from(source.nodes.flatMap(({ position: p }) => [p!.x, p!.y, p!.z]));
+        const result = backend(input);
+        if (result instanceof Float64Array && result.length === input.length &&
+            reference.every((p, i) => p.x === result[3*i] && p.y === result[3*i+1] && p.z === result[3*i+2])) {
+          return {
+            method: "source-3d-centered",
+            positions: reference.map((_, i) => ({ x: result[3*i], y: result[3*i+1], z: result[3*i+2] })),
+          };
+        }
+      } catch { /* Use the reference for unavailable or malformed backend results. */ }
+    }
+    return { method: "source-3d-centered", positions: reference };
   }
   const layout = layoutGraph(source);
   const scale = Math.max(4, Math.sqrt(source.nodes.length) * 1.5);
@@ -172,7 +186,7 @@ export function exportOpenUsd(raw: LumenfoldSource, options: OpenUsdOptions = {}
   const source = canonical(raw),
     metadata = sourceMetadata(source),
     digest = metadata.structuralDigest,
-    { positions, method } = sourcePositions(source),
+    { positions, method } = sourcePositions(source, options.centerCoordinates),
     lookup = new Map(source.nodes.map((node, index) => [node.id, index])),
     groups = new Map<string, { nodes: SourceNode[]; positions: Vec3[] }>();
   source.nodes.forEach((node, index) => {

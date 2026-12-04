@@ -3,6 +3,7 @@ import { EXAMPLES, compileSource, parsePdb, parseSmiles } from "../lib/biogenesi
 import { getGenMolAvailability, generateWithGenMol } from "../lib/biogenesis.functions";
 import type { GenMolAvailability, GenMolMolecule, GenMolRequest } from "../lib/genmol";
 import { exportOpenUsd } from "../lib/openusd";
+import { getLoadedCenterCoordinates } from "../lib/core/geometry";
 import type { LumenfoldScene } from "../lib/scene";
 import type { LumenfoldSource } from "../lib/source";
 
@@ -66,7 +67,7 @@ export function BioGenesisPanel({ scene, onCompile }: Props) {
   const exportUsd = () => {
     if (!compiledSource) return;
     try {
-      const artifact = exportOpenUsd(compiledSource),
+      const artifact = exportOpenUsd(compiledSource, { centerCoordinates: getLoadedCenterCoordinates() }),
         blob = new Blob([artifact.text], { type: "model/vnd.usda" }),
         url = URL.createObjectURL(blob),
         link = document.createElement("a");
