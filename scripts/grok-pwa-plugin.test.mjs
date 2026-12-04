@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import {
   appNameFromHost,
-  createHeadInjector,
+  createHeadInjector as createPlatformHeadInjector,
   grokXCreatorHeadTags,
-  injectGrokPwaHead,
+  injectGrokPwaHead as injectPlatformHead,
   isDocumentPath,
   isInstallQuery,
   publicAppHost,
@@ -20,6 +20,11 @@ import {
 import { renderInstallPage } from "./grok-pwa-plugin.mjs";
 
 const TEMPLATE_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+// Generic platform fixtures must not inherit the shipping app identity or public assets.
+const GENERIC_ROOT = mkdtempSync(join(tmpdir(), "lumenfold-generic-og-"));
+test.after(() => rmSync(GENERIC_ROOT, { recursive: true, force: true }));
+const injectGrokPwaHead = (html, ctx = {}) => injectPlatformHead(html, { cwd: GENERIC_ROOT, ...ctx });
+const createHeadInjector = (ctx = {}) => createPlatformHeadInjector({ cwd: GENERIC_ROOT, ...ctx });
 
 test("injects before </head>", () => {
   const out = injectGrokPwaHead("<html><head><title>x</title></head><body></body></html>");
@@ -539,3 +544,15 @@ test("vite plugin bakes og identity as a virtual module", () => {
   assert.match(plugin, /snapshotOgIdentity/);
 });
 
+
+test("shipping Lumenfold identity wins over generic title and keeps custom card", () => {
+  const out = injectPlatformHead("<html><head><title>Generic</title></head></html>", {
+    cwd: TEMPLATE_ROOT, host: "lumenfold.grok.me", appName: "Generic",
+  });
+  assert.match(out, /property="og:title" content="Lumenfold"/);
+  assert.match(out, /property="og:type" content="x:game"/);
+  assert.match(out, /apple-mobile-web-app-title" content="Lumenfold"/);
+  const identity = snapshotOgIdentity(TEMPLATE_ROOT);
+  assert.equal(identity.site.title, "Lumenfold");
+  assert.equal(injectPlatformHead(out, { cwd: TEMPLATE_ROOT, host: "lumenfold.grok.me" }), out);
+});

@@ -7,7 +7,8 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import {seal,makeFixture,validateManifest,verifyReplay} from "./synthetic-coordinate-fixture.mjs"
 
-const owner=process.env.LUMENFOLD_PINNED_OWNER ?? "."
+// Immutable source-owned snapshot; makeFixture still verifies each original Git blob.
+const owner=process.env.LUMENFOLD_PINNED_OWNER ?? fileURLToPath(new URL("../fixtures/art-coordinate-source-v1/",import.meta.url))
 const known = JSON.parse(await readFile(fileURLToPath(new URL("../fixtures/art-coordinates-v1.json",import.meta.url))))
 const reseal=m=>{const {manifest_sha256,...base}=m;return seal(base)}
 test("exact incumbent run replays all three source-owned synthetic cases",async()=>{
