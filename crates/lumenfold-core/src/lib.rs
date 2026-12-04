@@ -289,6 +289,44 @@ pub fn geometry(
     run().map_err(|e| JsValue::from_str(&e))
 }
 
+/// Center interleaved XYZ in canonical input order. Bounds match source/v1.
+pub fn center_xyz(values: &[f64]) -> Result<Vec<f64>, String> {
+    if values.is_empty()
+        || values.len() > 4096 * 3
+        || !values.len().is_multiple_of(3)
+        || values.iter().any(|v| !v.is_finite() || v.abs() > 1e6)
+    {
+        return Err("Invalid source coordinates".into());
+    }
+    let mut center = [0.0; 3];
+    for point in values.chunks_exact(3) {
+        for k in 0..3 {
+            center[k] += point[k];
+        }
+    }
+    for value in &mut center {
+        *value /= (values.len() / 3) as f64;
+    }
+    Ok(values
+        .iter()
+        .enumerate()
+        .map(|(i, value)| {
+            let centered = value - center[i % 3];
+            if centered.abs() < 0.0000005 {
+                0.0
+            } else {
+                centered
+            }
+        })
+        .collect())
+}
+
+/// Bounded numeric ABI; no strings, source graph, or provenance cross the boundary.
+#[wasm_bindgen]
+pub fn center_coordinates(values: &[f64]) -> Result<Vec<f64>, JsValue> {
+    center_xyz(values).map_err(|e| JsValue::from_str(&e))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -384,6 +422,36 @@ mod tests {
             .is_err()
         );
         assert!(quantize(&[], 0.0).is_err());
+    }
+    #[test]
+    fn center_source_coordinates() {
+        let points = [0.0, -2.0, 3.0, 2.0, 4.0, 3.0];
+        assert_eq!(
+            center_xyz(&points).unwrap(),
+            vec![-1.0, -3.0, 0.0, 1.0, 3.0, 0.0]
+        );
+        assert_eq!(center_xyz(&[1e6, -1e6, 0.0]).unwrap(), vec![0.0; 3]);
+        assert_eq!(
+            center_xyz(&[0.0, 0.0, 0.0, 1e-8, 0.0, 0.0]).unwrap(),
+            vec![0.0; 6]
+        );
+        assert_eq!(
+            center_xyz(&vec![1e6; 4096 * 3]).unwrap(),
+            vec![0.0; 4096 * 3]
+        );
+    }
+    #[test]
+    fn reject_invalid_source_coordinates() {
+        for points in [
+            vec![],
+            vec![1.0],
+            vec![f64::NAN, 0.0, 0.0],
+            vec![0.0, f64::INFINITY, 0.0],
+            vec![1e6 + 1.0, 0.0, 0.0],
+            vec![0.0; 4097 * 3],
+        ] {
+            assert!(center_xyz(&points).is_err());
+        }
     }
     #[test]
     fn stable_hash() {

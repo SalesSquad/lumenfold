@@ -46,6 +46,9 @@ export function quantizeStroke(points: readonly Pt[], step = 1 / 4096): Pt[] {
   return result;
 }
 let browserBackend: Promise<GeometryBackend> | undefined;
+let loadedCenter: ((values: Float64Array) => Float64Array) | undefined;
+/** No new initialization or network request on export; optional cached backend only. */
+export function getLoadedCenterCoordinates() { return loadedCenter; }
 async function loadBrowserBackend(): Promise<GeometryBackend> {
   if (typeof window === 'undefined') throw new Error('WASM initialization is client-only');
   browserBackend ??= (async () => {
@@ -53,6 +56,8 @@ async function loadBrowserBackend(): Promise<GeometryBackend> {
     // Vite emits a hashed asset; never relies on the server's import.meta.url or filesystem.
     const { default: url } = await import('./wasm/lumenfold_core_bg.wasm?url');
     await module.default({ module_or_path: url });
+    if ('center_coordinates' in module && typeof module.center_coordinates === 'function')
+      loadedCenter = module.center_coordinates;
     return module;
   })();
   return browserBackend;

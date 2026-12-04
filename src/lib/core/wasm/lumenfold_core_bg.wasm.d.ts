@@ -1,6 +1,7 @@
 /* tslint:disable */
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
+export const center_coordinates: (a: number, b: number, c: number) => void;
 export const geometry: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
 export const scene_hash: (a: number, b: number, c: number) => void;
 export const __wbindgen_externrefs: WebAssembly.Table;
