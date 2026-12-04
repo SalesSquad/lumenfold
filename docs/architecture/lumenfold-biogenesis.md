@@ -168,3 +168,21 @@ of this app's existing Lumenfold metadata. An untouched HEAD archive reproduces
 all 12 (plus four missing auth-off configuration failures fixed here). These are
 separate from the passing affected checks; no assertions were removed to hide them.
 The native checkout now records the supported auth-off app flag explicitly.
+
+## Repeatable OpenUSD qualification
+
+Run `npm run qualify:openusd` from a clean tracked Git checkout with OpenUSD's
+`usdchecker` installed. It generates four fixed public/synthetic fixtures in a
+private temporary directory, verifies exact artifact byte counts and SHA-256
+readback, and runs `usdchecker --strict`. A missing validator, timeout, nonzero
+exit or missing success marker fails qualification. The JSON receipt on stdout
+binds each result to the source revision, artifact digest and execution platform.
+The tool version is null if the executable does not support a version query.
+
+Use `npm run qualify:openusd -- --export-only` for explicitly unvalidated export
+checks in a sandbox without OpenUSD. The output must not be interpreted as a
+validator pass. No private inputs, external inference, GPU runs or asset uploads
+are performed. The receipt is local evidence, not a Nexus artifact-bridge receipt;
+use the existing [Nexus artifact bridge](https://github.com/SalesSquad/agents/blob/main/skills/nexus-artifact-bridge/SKILL.md)
+for any separately authorized transport. See [OpenUSD toolset](https://openusd.org/release/toolset.html)
+and [NVIDIA asset validation](https://docs.nvidia.com/learn-openusd/latest/data-exchange/asset-validation/what-is-asset-validation.html).
