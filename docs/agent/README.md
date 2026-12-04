@@ -76,7 +76,7 @@ Source changes invalidate only affected evidence lanes; do not relabel old
 receipts as current.
 
 For asset interchange, use the official
-[OpenUSD 26.11 toolset documentation](https://openusd.org/26.11/toolset.html)
+[OpenUSD toolset documentation](https://openusd.org/release/toolset.html) (observed version 26.11; record the actual installed version)
 and [NVIDIA OpenUSD asset validation guidance](https://docs.nvidia.com/learn-openusd/latest/data-exchange/asset-validation/what-is-asset-validation.html).
 Schema validation, downstream import and actual renderer execution are separate
 claims. Retain the existing instancing approach; a passing static validator is
