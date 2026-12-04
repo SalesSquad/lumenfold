@@ -2,6 +2,11 @@
 /* eslint-disable */
 
 /**
+ * Bounded numeric ABI; no strings, source graph, or provenance cross the boundary.
+ */
+export function center_coordinates(values: Float64Array | number[]): Float64Array;
+
+/**
  * Compact ABI: weave ID, seven spec scalars in field order, radius, segment count.
  * Returns path-major interleaved xy. Each of 2*segments paths has equal point count.
  */
@@ -16,6 +21,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly center_coordinates: (a: number, b: number, c: number) => void;
     readonly geometry: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly scene_hash: (a: number, b: number, c: number) => void;
     readonly __wbindgen_externrefs: WebAssembly.Table;

@@ -2,6 +2,32 @@
 /* @ts-self-types="./lumenfold_core.d.ts" */
 
 /**
+ * Bounded numeric ABI; no strings, source graph, or provenance cross the boundary.
+ * @param {Float64Array | number[]} values
+ * @returns {Float64Array}
+ */
+export function center_coordinates(values) {
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+        const ptr0 = passArrayF64ToWasm0(values, wasm.__wbindgen_export);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.center_coordinates(retptr, ptr0, len0);
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+        var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
+        if (r3) {
+            throw takeFromExternrefTable0(r2);
+        }
+        var v2 = getArrayF64FromWasm0(r0, r1).slice();
+        wasm.__wbindgen_export2(r0, r1 * 8, 8);
+        return v2;
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+}
+
+/**
  * Compact ABI: weave ID, seven spec scalars in field order, radius, segment count.
  * Returns path-major interleaved xy. Each of 2*segments paths has equal point count.
  * @param {number} weave

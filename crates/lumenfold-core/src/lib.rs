@@ -431,8 +431,14 @@ mod tests {
             vec![-1.0, -3.0, 0.0, 1.0, 3.0, 0.0]
         );
         assert_eq!(center_xyz(&[1e6, -1e6, 0.0]).unwrap(), vec![0.0; 3]);
-        assert_eq!(center_xyz(&[0.0, 0.0, 0.0, 1e-8, 0.0, 0.0]).unwrap(), vec![0.0; 6]);
-        assert_eq!(center_xyz(&vec![1e6; 4096 * 3]).unwrap(), vec![0.0; 4096 * 3]);
+        assert_eq!(
+            center_xyz(&[0.0, 0.0, 0.0, 1e-8, 0.0, 0.0]).unwrap(),
+            vec![0.0; 6]
+        );
+        assert_eq!(
+            center_xyz(&vec![1e6; 4096 * 3]).unwrap(),
+            vec![0.0; 4096 * 3]
+        );
     }
     #[test]
     fn reject_invalid_source_coordinates() {
