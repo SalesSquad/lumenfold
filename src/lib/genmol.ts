@@ -154,6 +154,8 @@ export async function generateGenMol(
   try {
     const response = await (runtime.fetchImpl ?? fetch)(target.endpoint, {
       method: "POST",
+      // Endpoint admission is only meaningful if the HTTP client never follows redirects.
+      redirect: "error",
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
@@ -162,7 +164,10 @@ export async function generateGenMol(
       body: JSON.stringify(request),
       signal: controller.signal,
     });
-    if (!response.ok) return { ok: false, error: "NVIDIA GenMol could not complete that request." };
+    if (!response.ok || response.redirected) {
+      await response.body?.cancel().catch(() => undefined);
+      return { ok: false, error: "NVIDIA GenMol could not complete that request." };
+    }
     // Bound the upstream body before JSON parsing; cancel oversized streams.
     const reader = response.body?.getReader();
     if (!reader) throw Error();
@@ -173,7 +178,9 @@ export async function generateGenMol(
       if (done) break;
       size += chunk.length;
       if (size > 2_000_000) {
-        await reader.cancel();
+        // Abort the upstream connection as well as cancelling its stream.
+        controller.abort();
+        void reader.cancel().catch(() => undefined);
         return { ok: false, error: "NVIDIA GenMol returned an oversized response." };
       }
       chunks.push(chunk);
@@ -186,7 +193,7 @@ export async function generateGenMol(
     }
     let body: unknown;
     try {
-      body = JSON.parse(new TextDecoder().decode(bytes));
+      body = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
     } catch {
       return { ok: false, error: "NVIDIA GenMol returned an unreadable response." };
     }
