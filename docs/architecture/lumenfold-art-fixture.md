@@ -26,12 +26,16 @@ these previous pins fails closed rather than silently updating the fixture.
 
 ## Run locally
 
-Node 24. From the repository root, against a checkout whose two source blobs
-match the pins above:
+Node 24+. The two exact historical source blobs are retained as a test-only
+snapshot under `fixtures/art-coordinate-source-v1/`. The existing verifier
+checks both original Git blob hashes before importing. The manifest, source
+commit and pins remain unchanged; this is historical replay, not evidence for
+current geometry. To use a separately fetched exact checkout, set
+`LUMENFOLD_PINNED_OWNER` for the tests. From the repository root:
 
 ```sh
 node --experimental-strip-types scripts/synthetic-coordinate-fixture.mjs \
-  --verify . fixtures/art-coordinates-v1.json
+  --verify fixtures/art-coordinate-source-v1 fixtures/art-coordinates-v1.json
 node --experimental-strip-types --test scripts/synthetic-coordinate-fixture.test.mjs
 ```
 
