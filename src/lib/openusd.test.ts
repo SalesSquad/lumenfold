@@ -108,3 +108,33 @@ test("filenames, metadata strings and byte budgets stay bounded", () => {
   assert.throws(() => exportOpenUsd(source, { maxBytes: 64 }), /byte budget/);
   assert.throws(() => exportOpenUsd(source, { maxBytes: OPENUSD_MAX_BYTES + 1 }), /byte budget/);
 });
+
+
+test("colliding sanitized element names remain unique and deterministic", () => {
+  const source = parseSmiles("CCCCC");
+  const elements = ["A-B", "A B", "A_B", "A_B_2", "__proto__"];
+  source.nodes.forEach((node, i) => { node.element = elements[i]; });
+  const first = exportOpenUsd(source);
+  const prototypes = [...first.text.matchAll(/def Sphere "Atom_([A-Za-z0-9_]+)"/g)].map((m) => m[1]);
+  const instances = [...first.text.matchAll(/def PointInstancer "Atoms_([A-Za-z0-9_]+)"/g)].map((m) => m[1]);
+  const references = [...first.text.matchAll(/rel prototypes = \[<\/LumenfoldBioGenesis\/Prototypes\/Atom_([A-Za-z0-9_]+)>\]/g)].map((m) => m[1]);
+  assert.equal(prototypes.length, elements.length);
+  assert.equal(new Set(prototypes).size, elements.length);
+  assert.deepEqual(instances, prototypes);
+  assert.deepEqual(references, prototypes);
+  assert.ok(prototypes.includes("A_b_2"));
+  assert.deepEqual(exportOpenUsd({ ...source, nodes: [...source.nodes].reverse() }), first);
+});
+
+test("prototype spheres carry finite local extents and unknown styles fall back", () => {
+  const source = parseSmiles("CC");
+  source.nodes[1].element = "__proto__";
+  const artifact = exportOpenUsd(source);
+  assert.match(artifact.text, /double radius = 0\.76\n\s+float3\[\] extent = \[\(-0\.76, -0\.76, -0\.76\), \(0\.76, 0\.76, 0\.76\)\]/);
+  assert.match(artifact.text, /double radius = 0\.8\n\s+float3\[\] extent = \[\(-0\.8, -0\.8, -0\.8\), \(0\.8, 0\.8, 0\.8\)\]/);
+});
+
+test("invalid byte budget is rejected before source processing", () => {
+  for (const maxBytes of [0, -1, NaN, Infinity, 1.5, OPENUSD_MAX_BYTES + 1])
+    assert.throws(() => exportOpenUsd(null as never, { maxBytes }), /Invalid OpenUSD byte budget/);
+});
