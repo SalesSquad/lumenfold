@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { largeFixtures } from "../../scripts/benchmark-openusd.mjs";
+import { largeFixtures } from "./openusd-scale-fixtures.ts";
 import { sanitizeSource, SOURCE_LIMITS } from "./source.ts";
 import { exportOpenUsd, OPENUSD_MAX_BYTES } from "./openusd.ts";
 
