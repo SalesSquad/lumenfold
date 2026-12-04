@@ -63,7 +63,30 @@ function elementOf(node: SourceNode): string {
   const raw = plainSourceText(node.element, 12) || "X";
   return raw.length === 1 ? raw.toUpperCase() : raw[0].toUpperCase() + raw.slice(1).toLowerCase();
 }
-const styleFor = (element: string): AtomStyle => ATOM_STYLES[element] ?? FALLBACK_STYLE;
+const styleFor = (element: string): AtomStyle =>
+  Object.hasOwn(ATOM_STYLES, element) ? ATOM_STYLES[element] : FALLBACK_STYLE;
+
+// Reserve every natural name first, so generated suffixes cannot steal a name
+// belonging to another group. Sorted input makes allocation independent of node order.
+function uniqueElementNames(elements: string[]): Map<string, string> {
+  const ordered = [...elements].sort(compare);
+  const reserved = new Set(ordered.map(identifier));
+  const used = new Set<string>();
+  const names = new Map<string, string>();
+  for (const element of ordered) {
+    const base = identifier(element);
+    let name = base;
+    let suffix = 2;
+    if (used.has(name)) {
+      do {
+        name = `${base}_${suffix++}`;
+      } while (reserved.has(name) || used.has(name));
+    }
+    used.add(name);
+    names.set(element, name);
+  }
+  return names;
+}
 function canonical(source: LumenfoldSource): LumenfoldSource {
   const copy = cloneSource(source);
   copy.nodes.sort((a, b) => compare(a.id, b.id));
@@ -144,6 +167,9 @@ function safeFilename(label: string, digest: string): string {
  * artifact; it does not claim that Omniverse, a GPU renderer, or a scientific
  * simulation has executed. */
 export function exportOpenUsd(raw: LumenfoldSource, options: OpenUsdOptions = {}): OpenUsdArtifact {
+  const maxBytes = options.maxBytes ?? OPENUSD_MAX_BYTES;
+  if (!Number.isInteger(maxBytes) || maxBytes < 1 || maxBytes > OPENUSD_MAX_BYTES)
+    throw new RangeError("Invalid OpenUSD byte budget.");
   const source = canonical(raw),
     digest = digestSource(source),
     metadata = sourceMetadata(source),
@@ -160,12 +186,13 @@ export function exportOpenUsd(raw: LumenfoldSource, options: OpenUsdOptions = {}
 
   const prototypes: string[] = [],
     instancers: string[] = [];
+  const names = uniqueElementNames([...groups.keys()]);
   for (const [element, group] of [...groups.entries()].sort(([a], [b]) => compare(a, b))) {
-    const name = identifier(element),
+    const name = names.get(element)!,
       style = styleFor(element),
       [low, high] = extent(group.positions, style.radius);
     prototypes.push(
-      `        def Sphere "Atom_${name}"\n        {\n            double radius = ${formatNumber(style.radius)}\n            color3f[] primvars:displayColor = [${colorTuple(style.color)}] (\n                interpolation = "constant"\n            )\n        }`,
+      `        def Sphere "Atom_${name}"\n        {\n            double radius = ${formatNumber(style.radius)}\n            float3[] extent = [${tuple({ x: -style.radius, y: -style.radius, z: -style.radius })}, ${tuple({ x: style.radius, y: style.radius, z: style.radius })}]\n            color3f[] primvars:displayColor = [${colorTuple(style.color)}] (\n                interpolation = "constant"\n            )\n        }`,
     );
     instancers.push(
       `    def PointInstancer "Atoms_${name}"\n    {\n        rel prototypes = [</LumenfoldBioGenesis/Prototypes/Atom_${name}>]\n        int[] protoIndices = [${group.positions.map(() => "0").join(", ")}]\n        point3f[] positions = ${usdArray(group.positions.map(tuple), "            ")}\n        float3[] extent = [${tuple(low)}, ${tuple(high)}]\n        custom string lumenfold:element = ${quoted(element)}\n        custom int lumenfold:instanceCount = ${group.positions.length}\n    }`,
@@ -193,10 +220,7 @@ export function exportOpenUsd(raw: LumenfoldSource, options: OpenUsdOptions = {}
     : "\n";
 
   const text = `#usda 1.0\n(\n    defaultPrim = "LumenfoldBioGenesis"\n    metersPerUnit = 1e-10\n    upAxis = "Y"\n)\n\ndef Xform "LumenfoldBioGenesis" (\n    kind = "component"\n)\n{\n    custom string lumenfold:exportVersion = "${OPENUSD_EXPORT_VERSION}"\n    custom string lumenfold:sourceKind = ${quoted(metadata.kind)}\n    custom string lumenfold:structuralDigest = ${quoted(metadata.structuralDigest)}\n    custom string lumenfold:inputDigest = ${quoted(metadata.inputDigest)}\n    custom string lumenfold:provider = ${quoted(metadata.provider)}\n    custom string lumenfold:model = ${quoted(metadata.model)}\n    custom string lumenfold:method = ${quoted(metadata.method)}\n    custom string lumenfold:sourceVersion = ${quoted(metadata.version)}\n    custom string lumenfold:positionMethod = ${quoted(method)}\n    custom int lumenfold:nodeCount = ${metadata.nodeCount}\n    custom int lumenfold:edgeCount = ${metadata.edgeCount}\n\n    def Scope "Prototypes"\n    {\n${prototypes.join("\n\n")}\n    }\n\n${instancers.join("\n\n")}${bonds}}\n`;
-  const bytes = new TextEncoder().encode(text).length,
-    maxBytes = options.maxBytes ?? OPENUSD_MAX_BYTES;
-  if (!Number.isInteger(maxBytes) || maxBytes < 1 || maxBytes > OPENUSD_MAX_BYTES)
-    throw new RangeError("Invalid OpenUSD byte budget.");
+  const bytes = new TextEncoder().encode(text).length;
   if (bytes > maxBytes) throw new RangeError("OpenUSD artifact exceeds the byte budget.");
   return {
     text,

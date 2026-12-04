@@ -66,7 +66,11 @@ The stage uses one component Xform, element-specific Sphere prototypes reused by
 PointInstancer prims, and one linear BasisCurves prim with a two-point curve per
 source edge. Uniform widths and an explicit bond-order primvar preserve edge order
 without duplicating full atom geometry. Element groups, nodes and undirected edges
-use canonical order. Every boundable prim includes a computed extent.
+use canonical order. Sibling prototype and instancer identifiers are allocated
+deterministically, reserving natural names before collision suffixes. Unknown
+style names use an explicit fallback. Every boundable prim includes a computed
+extent, including prototype-local sphere extents. Invalid byte budgets fail before
+source processing.
 
 Complete source 3D coordinates are centered and authored in angstrom stage units
 (`metersPerUnit = 1e-10`, Y-up). Sources without complete 3D coordinates use the
