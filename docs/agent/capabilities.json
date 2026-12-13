@@ -1,0 +1,27 @@
+{
+  "schema": "agents.capabilities/v1",
+  "capabilities": [
+    {
+      "id": "lumenfold.geometry",
+      "summary": "Compute bounded local kaleidoscope geometry in Rust and JavaScript.",
+      "module": "src/lib/core/geometry.ts",
+      "operation": "Run the checked-in geometry test with the existing WebAssembly package.",
+      "evidence": [
+        "src/lib/core/geometry.test.ts"
+      ],
+      "accepts": [],
+      "produces": []
+    },
+    {
+      "id": "lumenfold.scene",
+      "summary": "Validate, reopen and share the local scene format.",
+      "module": "src/lib/scene.ts",
+      "operation": "Run the existing Node scene serialization and corruption tests.",
+      "evidence": [
+        "src/lib/scene.test.ts"
+      ],
+      "accepts": [],
+      "produces": []
+    }
+  ]
+}
