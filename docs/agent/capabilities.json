@@ -5,7 +5,7 @@
       "id": "lumenfold.geometry",
       "summary": "Compute bounded local kaleidoscope geometry in Rust and JavaScript.",
       "module": "src/lib/core/geometry.ts",
-      "operation": "Run the checked-in geometry test with the existing WebAssembly package.",
+      "operation": "Run the checked-in geometry test with the existing WebAssembly package. Command: node --experimental-strip-types --test src/lib/core/geometry.test.ts.",
       "evidence": [
         "src/lib/core/geometry.test.ts"
       ],
@@ -16,7 +16,7 @@
       "id": "lumenfold.scene",
       "summary": "Validate, reopen and share the local scene format.",
       "module": "src/lib/scene.ts",
-      "operation": "Run the existing Node scene serialization and corruption tests.",
+      "operation": "Run the existing Node scene serialization and corruption tests. Command: node --experimental-strip-types --test src/lib/scene.test.ts.",
       "evidence": [
         "src/lib/scene.test.ts"
       ],
