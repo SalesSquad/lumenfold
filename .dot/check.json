@@ -1,0 +1,19 @@
+{
+  "steps": [
+    {
+      "id": "app",
+      "command": "npm ci --no-audit --no-fund && npm test && npm run typecheck && npm run build:dev",
+      "needs": [
+        "node",
+        "npm"
+      ]
+    },
+    {
+      "id": "crates",
+      "command": "cargo test --locked",
+      "needs": [
+        "cargo"
+      ]
+    }
+  ]
+}
